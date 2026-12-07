@@ -71,34 +71,41 @@ VERIFIED LIVE CATALOG:
 ${catalogText}
     `.trim();
 
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const primaryModel = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
+    const models = [...new Set([primaryModel, 'gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-2.5-flash'])];
 
-    const aiRes = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ role: 'user', parts: [{ text: message }] }],
-        generationConfig: {
-          temperature: 0.1,
-          topP: 0.8,
-          maxOutputTokens: 220
-        }
-      })
-    });
+    let reply = '';
+    let usedModel = '';
+    for (const model of models) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const aiRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: 'user', parts: [{ text: message }] }],
+          generationConfig: {
+            temperature: 0.1,
+            topP: 0.8,
+            maxOutputTokens: 240
+          }
+        })
+      });
+      if (!aiRes.ok) continue;
+      const data = await aiRes.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (text) {
+        reply = text;
+        usedModel = model;
+        break;
+      }
+    }
 
-    if (!aiRes.ok) {
+    if (!reply) {
       return res.status(200).json({ fallback: true, reason: 'upstream_error' });
     }
 
-    const data = await aiRes.json();
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!reply) {
-      return res.status(200).json({ fallback: true, reason: 'empty_reply' });
-    }
-
-    return res.status(200).json({ reply, liveAi: true });
+    return res.status(200).json({ reply, liveAi: true, model: usedModel });
   } catch (err) {
     return res.status(200).json({ fallback: true, reason: 'exception' });
   }
