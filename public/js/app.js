@@ -408,7 +408,13 @@ function renderShowroom() {
   document.getElementById('sr-specs').textContent = item.specs[state.lang];
   document.getElementById('sr-price').textContent = `${localP.text} ${niche.unitLabel[state.lang]}`;
 
+  const glbWrap = document.getElementById('glb-upload-wrap');
+  if (glbWrap) glbWrap.classList.toggle('hidden', !state.isSetupMode);
+
   const stage = document.getElementById('showroom-stage');
+  const badgeText = state.lang === 'ar'
+    ? 'عرض تفاعلي 360° · اسحب للمعاينة'
+    : (state.lang === 'ru' ? 'Интерактивный 360° обзор · Потяните' : '360° Interactive Showroom · Drag to Inspect');
   if (state.customGlbUrl) {
     stage.innerHTML = `
       <model-viewer
@@ -432,7 +438,7 @@ function renderShowroom() {
           style="filter:${finish.filter}; transform: rotateY(0deg) rotateX(0deg) scale(1);" />
         <div class="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] uppercase tracking-wider text-stone-200 flex items-center gap-1.5">
           <i data-lucide="rotate-3d" class="w-3.5 h-3.5 accent-text"></i>
-          <span>360° Interactive Tilt · Drop .GLB for Real 3D/AR</span>
+          <span>${esc(badgeText)}</span>
         </div>
       </div>
     `;
