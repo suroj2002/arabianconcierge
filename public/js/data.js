@@ -245,22 +245,22 @@ export const NICHES = {
     },
     durations: {
       en: [
-        { value: 'airport', label: 'Airport VIP Transfer (One Way)', mult: 0.45 },
-        { value: '5h', label: '5 Hours Executive Hire', mult: 1.0 },
-        { value: '10h', label: '10 Hours Full Day Chauffeur', mult: 1.75 },
-        { value: 'intercity', label: 'Inter-City / Umrah VIP Roundtrip', mult: 1.45 }
+        { value: 'airport', label: 'Airport VIP (One Way)', mult: 0.45 },
+        { value: '5h', label: '5 Hours Chauffeur', mult: 1.0 },
+        { value: '10h', label: '10 Hours Full Day', mult: 1.75 },
+        { value: 'intercity', label: 'Inter-City / Umrah VIP', mult: 1.45 }
       ],
       ru: [
-        { value: 'airport', label: 'VIP-трансфер из/в аэропорт', mult: 0.45 },
+        { value: 'airport', label: 'VIP-трансфер (Аэропорт)', mult: 0.45 },
         { value: '5h', label: '5 часов с водителем', mult: 1.0 },
         { value: '10h', label: '10 часов (Полный день)', mult: 1.75 },
-        { value: 'intercity', label: 'Междугородний VIP-трансфер', mult: 1.45 }
+        { value: 'intercity', label: 'Межгород / Умра VIP', mult: 1.45 }
       ],
       ar: [
-        { value: 'airport', label: 'توصيل المطار VIP (اتجاه واحد)', mult: 0.45 },
-        { value: '5h', label: 'حجز 5 ساعات مع سائق', mult: 1.0 },
-        { value: '10h', label: '10 ساعات (يوم كامل مع سائق)', mult: 1.75 },
-        { value: 'intercity', label: 'رحلة بين المدن / توصيل العمرة VIP', mult: 1.45 }
+        { value: 'airport', label: 'توصيل المطار VIP', mult: 0.45 },
+        { value: '5h', label: '5 ساعات مع سائق', mult: 1.0 },
+        { value: '10h', label: '10 ساعات (يوم كامل)', mult: 1.75 },
+        { value: 'intercity', label: 'بين المدن / العمرة VIP', mult: 1.45 }
       ]
     },
     extraField: {
@@ -393,22 +393,22 @@ export const NICHES = {
     },
     durations: {
       en: [
-        { value: '1d', label: '1 Day Rental (250 km included)', mult: 1.0 },
-        { value: '3d', label: '3 Days Weekend Package (-10%)', mult: 2.7 },
-        { value: '7d', label: '7 Days Weekly VIP Rate (-20%)', mult: 5.6 },
-        { value: '30d', label: 'Monthly Executive Lease (-35%)', mult: 19.5 }
+        { value: '1d', label: '1 Day (250 km incl.)', mult: 1.0 },
+        { value: '3d', label: '3 Days Weekend (-10%)', mult: 2.7 },
+        { value: '7d', label: '7 Days Weekly (-20%)', mult: 5.6 },
+        { value: '30d', label: 'Monthly VIP (-35%)', mult: 19.5 }
       ],
       ru: [
-        { value: '1d', label: '1 сутки (250 км включено)', mult: 1.0 },
-        { value: '3d', label: '3 дня Уикенд-пакет (-10%)', mult: 2.7 },
-        { value: '7d', label: '7 дней Недельный VIP (-20%)', mult: 5.6 },
-        { value: '30d', label: 'Месячная аренда (-35%)', mult: 19.5 }
+        { value: '1d', label: '1 сутки (250 км)', mult: 1.0 },
+        { value: '3d', label: '3 дня Уикенд (-10%)', mult: 2.7 },
+        { value: '7d', label: '7 дней Неделя (-20%)', mult: 5.6 },
+        { value: '30d', label: 'Месяц VIP (-35%)', mult: 19.5 }
       ],
       ar: [
-        { value: '1d', label: 'يوم واحد (شامل 250 كم)', mult: 1.0 },
-        { value: '3d', label: 'باقة 3 أيام (خصم 10%)', mult: 2.7 },
-        { value: '7d', label: 'باقة أسبوعية VIP (خصم 20%)', mult: 5.6 },
-        { value: '30d', label: 'إيجار شهري فاخر (خصم 35%)', mult: 19.5 }
+        { value: '1d', label: 'يوم واحد (250 كم)', mult: 1.0 },
+        { value: '3d', label: '3 أيام (-10%)', mult: 2.7 },
+        { value: '7d', label: 'أسبوع VIP (-20%)', mult: 5.6 },
+        { value: '30d', label: 'إيجار شهري (-35%)', mult: 19.5 }
       ]
     },
     extraField: {
@@ -442,13 +442,35 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Ready for 30-min delivery · Zero-scratch spec', ru: 'Готова к доставке за 30 мин', ar: 'جاهزة للتوصيل خلال 30 دقيقة' },
-        image: '/images/rental-hero.jpg',
+        image: '/images/rental-lambo.jpg',
         model3d: '/models/huracan.glb',
         sketchfabId: 'd679af35b5694301a185c7454a700c73',
         amenities: {
           en: ['250 km Daily Included', 'Free Hotel Delivery', 'Comprehensive Insurance', 'Apple CarPlay', 'Sport Exhaust Mode', '24/7 Concierge'],
           ru: ['250 км/сутки включено', 'Бесплатная доставка к отелю', 'Полная страховка', 'Apple CarPlay', 'Спортивный выхлоп', 'Поддержка 24/7'],
           ar: ['250 كم يومياً مجاناً', 'توصيل مجاني للفندق', 'تأمين شامل', 'Apple CarPlay', 'وضع القيادة الرياضي', 'دعم 24/7']
+        }
+      },
+      {
+        id: 'ferrari-f8',
+        category: 'supercar',
+        name: 'Ferrari F8 Tributo',
+        tag: { en: 'V8 Twin-Turbo', ru: 'Флагман V8', ar: 'فيراري V8 رياضية' },
+        specs: { en: '720 HP · 0–100 in 2.9s · Rosso Corsa', ru: '720 л.с. · 0–100 за 2.9с · Rosso Corsa', ar: '720 حصان · تسارع 2.9 ثانية · أحمر فيراري' },
+        baseUsd: 1050,
+        status: 'booked',
+        unitsLeft: 0,
+        returnOffsetDays: 1,
+        returnTime: '19:00',
+        nextFreeTime: '20:00',
+        note: { en: '3-day VIP Marina Rental', ru: 'В аренде на 3 дня', ar: 'محجوزة لمدة 3 أيام' },
+        image: '/images/rental-ferrari.jpg',
+        model3d: '/models/ferrari.glb',
+        sketchfabId: '8a86c4d634f64f8b8ee836bc93fa6ac8',
+        amenities: {
+          en: ['720 HP Twin-Turbo V8', 'Carbon Interior Pack', 'Free Hotel Delivery', 'Full Insurance', 'Apple CarPlay', '24/7 Support'],
+          ru: ['720 л.с. Twin-Turbo V8', 'Карбоновый салон', 'Доставка к отелю', 'Полная страховка', 'Apple CarPlay', 'Поддержка 24/7'],
+          ar: ['720 حصان تيربو V8', 'مقصورة كاربون فايبر', 'توصيل مجاني للفندق', 'تأمين شامل', 'Apple CarPlay', 'دعم 24/7']
         }
       },
       {
@@ -471,28 +493,6 @@ export const NICHES = {
           en: ['Starlight Headliner', '250 km/day Included', 'Free Airport Drop-off', 'Comprehensive Insurance', 'Massage Seats', 'No Hidden Charges'],
           ru: ['Потолок Звёздное небо', '250 км/день включено', 'Подача в аэропорт', 'Полная страховка', 'Массаж сидений', 'Прозрачный договор'],
           ar: ['سقف النجوم', '250 كم يومياً', 'توصيل للمطار مجاناً', 'تأمين شامل', 'مقاعد مساج', 'عقد شفاف']
-        }
-      },
-      {
-        id: 'maybach-self',
-        category: 'sedan',
-        name: 'Mercedes-Maybach S680',
-        tag: { en: 'Grand Luxury', ru: 'Люкс-флагман', ar: 'سيدان فائقة الفخامة' },
-        specs: { en: 'V12 Biturbo · 612 HP · Burmester 4D Audio', ru: 'V12 Biturbo · 612 л.с. · Burmester 4D', ar: 'V12 تيربو · 612 حصان · نظام صوتي 4D' },
-        baseUsd: 680,
-        status: 'booked',
-        unitsLeft: 0,
-        returnOffsetDays: 1,
-        returnTime: '19:00',
-        nextFreeTime: '20:00',
-        note: { en: '3-day VIP Tourist Rental', ru: 'В аренде на 3 дня', ar: 'محجوزة لمدة 3 أيام' },
-        image: '/images/hero-maybach.jpg',
-        model3d: '/models/maybach.glb',
-        sketchfabId: '53c739ff5512413e8d6c373c65b95047',
-        amenities: {
-          en: ['Burmester 4D Surround', 'Ambient 64-Color Cabin', 'Free Hotel Delivery', 'Full Insurance', '360° Park Cameras', '24/7 Support'],
-          ru: ['Звук Burmester 4D', 'Подсветка 64 цвета', 'Доставка к отелю', 'Полная страховка', 'Камеры 360°', 'Поддержка 24/7'],
-          ar: ['نظام صوتي Burmester 4D', 'إضاءة محيطية 64 لون', 'توصيل مجاني للفندق', 'تأمين شامل', 'كاميرات 360°', 'دعم 24/7']
         }
       },
       {
@@ -689,22 +689,22 @@ export const NICHES = {
     },
     durations: {
       en: [
-        { value: '2n', label: '2 Nights Luxury Escape', mult: 2.0 },
-        { value: '4n', label: '4 Nights Signature Stay (-8%)', mult: 3.68 },
-        { value: '7n', label: '7 Nights Weekly Villa Rate (-15%)', mult: 5.95 },
-        { value: '14n', label: '14 Nights Extended Residence (-25%)', mult: 10.5 }
+        { value: '2n', label: '2 Nights Escape', mult: 2.0 },
+        { value: '4n', label: '4 Nights Stay (-8%)', mult: 3.68 },
+        { value: '7n', label: '7 Nights Weekly (-15%)', mult: 5.95 },
+        { value: '14n', label: '14 Nights VIP (-25%)', mult: 10.5 }
       ],
       ru: [
-        { value: '2n', label: '2 ночи — Уикенд-отдых', mult: 2.0 },
-        { value: '4n', label: '4 ночи — Комфорт-тур (-8%)', mult: 3.68 },
-        { value: '7n', label: '7 ночей — Недельный тариф (-15%)', mult: 5.95 },
-        { value: '14n', label: '14 ночей — Длительное проживание (-25%)', mult: 10.5 }
+        { value: '2n', label: '2 ночи — Уикенд', mult: 2.0 },
+        { value: '4n', label: '4 ночи (-8%)', mult: 3.68 },
+        { value: '7n', label: '7 ночей (-15%)', mult: 5.95 },
+        { value: '14n', label: '14 ночей (-25%)', mult: 10.5 }
       ],
       ar: [
         { value: '2n', label: 'ليلتان — إقامة فاخرة', mult: 2.0 },
-        { value: '4n', label: '4 ليالٍ — باقة مميزة (خصم 8%)', mult: 3.68 },
-        { value: '7n', label: '7 ليالٍ — سعر أسبوعي (خصم 15%)', mult: 5.95 },
-        { value: '14n', label: '14 ليلة — إقامة طويلة (خصم 25%)', mult: 10.5 }
+        { value: '4n', label: '4 ليالٍ (-8%)', mult: 3.68 },
+        { value: '7n', label: '7 ليالٍ (-15%)', mult: 5.95 },
+        { value: '14n', label: '14 ليلة (-25%)', mult: 10.5 }
       ]
     },
     extraField: {
