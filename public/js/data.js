@@ -101,7 +101,7 @@ export const MARKETS = {
     marina: { en: 'Jeddah Yacht Club & Red Sea', ru: 'Jeddah Yacht Club и Красное море', ar: 'نادي جدة لليخوت والبحر الأحمر' },
     areas: {
       en: ['JED Airport Terminal 1', 'Makkah Clock Tower / Haram', 'Madinah Al-Munawwarah', 'Jeddah Yacht Club', 'Obhur Red Sea'],
-      ru: ['Аэропорт Джидды JED', 'Мекка (Аль-Харам)', 'Медина', 'Jeddah Yacht Club', 'Обухр (Красное море)'],
+      ru: ['Аэропорт Джидды JED', 'Мекка (Аль-Харам)', 'Медина', 'Jeddah Yacht Club', 'Обхур (Красное море)'],
       ar: ['مطار الملك عبدالعزيز JED', 'مكة المكرمة (الحرم)', 'المدينة المنورة', 'نادي جدة لليخوت', 'أبحر والبحر الأحمر']
     },
     payments: {

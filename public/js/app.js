@@ -238,20 +238,23 @@ function renderHub() {
     if (hubGenWrap) hubGenWrap.classList.toggle('hidden', !state.isSetupMode);
     document.getElementById('brand-name-header').textContent = 'ARABIAN CONCIERGE';
     document.getElementById('brand-monogram').textContent = 'A';
-    document.getElementById('brand-sub-header').textContent = 'DUBAI · RIYADH · DOHA · MUSCAT';
-    document.title = 'Arabian Concierge — 4-in-1 VIP Luxury Suite';
+    document.getElementById('brand-sub-header').textContent =
+      state.lang === 'ar' ? 'دبي · الرياض · الدوحة · مسقط' : (state.lang === 'ru' ? 'ДУБАЙ · ЭР-РИЯД · ДОХА · МАСКАТ' : 'DUBAI · RIYADH · DOHA · MUSCAT');
+    document.title = state.lang === 'ar'
+      ? 'Arabian Concierge — منصة الحجز الفاخر 4 في 1'
+      : (state.lang === 'ru' ? 'Arabian Concierge — VIP-платформа 4-в-1' : 'Arabian Concierge — 4-in-1 VIP Luxury Suite');
     const cards = [
-      { id: 'chauffeur', market: 'dubai', title: { en: 'VIP Chauffeur & Umrah', ru: 'VIP Водитель и Трансфер', ar: 'سائق خاص وتوصيل العمرة' }, tag: 'Obsidian & Liquid Gold', img: '/images/hero-maybach.jpg', desc: { en: 'Dubai, Riyadh & Jeddah airport/intercity executive fleet with live schedule.', ru: 'Дубай, Эр-Рияд и Джидда: флагманские авто с водителем 24/7.', ar: 'دبي، الرياض وجدة: أسطول فاخر مع سائق وتتبع حي للرحلات.' } },
-      { id: 'yacht', market: 'dubai', title: { en: 'VIP Yacht & Marine', ru: 'Яхты и Морские Круизы', ar: 'يخوت فاخرة ورحلات بحرية' }, tag: 'Living Ocean + Wave Audio', img: '/images/yacht-hero.jpg', desc: { en: 'Bioluminescent deep-sea theme with live ocean wave soundscape & 3D deck view.', ru: 'Атмосфера океана, живой шум волн, 3D-обзор и мгновенная бронь.', ar: 'تصميم بحري ساحر مع صوت أمواج البحر الحي وعرض ثلاثي الأبعاد.' } },
-      { id: 'rental', market: 'dubai', title: { en: 'Supercar & Exotic Rental', ru: 'Прокат Суперкаров', ar: 'تأجير سيارات رياضية' }, tag: 'Carbon & Racing Gold', img: '/images/rental-hero.jpg', desc: { en: 'Self-drive Lamborghini & Rolls-Royce with multi-day discount calculator.', ru: 'Lamborghini и Rolls-Royce с доставкой за 30 мин и авто-калькулятором.', ar: 'لامبورغيني ورولز رويس مع توصيل خلال 30 دقيقة وحاسبة خصومات.' } },
-      { id: 'stays', market: 'doha', title: { en: 'Luxury Villas & Hotels', ru: 'Виллы и Пентхаусы', ar: 'فلل فاخرة وبنتهاوس' }, tag: 'Royal Bronze & Pearl', img: '/images/stays-hero.jpg', desc: { en: 'Private beachfront infinity-pool villas & penthouses with direct booking.', ru: 'Приватные виллы с бассейном и пентхаусы без комиссий агрегаторов.', ar: 'فلل شاطئية بمسبح خاص وأجنحة فندقية بحجز مباشر فوري.' } }
+      { id: 'chauffeur', market: 'dubai', title: { en: 'VIP Chauffeur & Umrah', ru: 'VIP Водитель и Трансфер', ar: 'سائق خاص وتوصيل العمرة' }, tag: { en: 'Obsidian & Liquid Gold', ru: 'Обсидиан и Жидкое Золото', ar: 'الذهب السائل والأوبسيديان' }, img: '/images/hero-maybach.jpg', desc: { en: 'Dubai, Riyadh & Jeddah airport/intercity executive fleet with live schedule.', ru: 'Дубай, Эр-Рияд и Джидда: флагманские авто с водителем 24/7.', ar: 'دبي، الرياض وجدة: أسطول فاخر مع سائق وتتبع حي للرحلات.' } },
+      { id: 'yacht', market: 'dubai', title: { en: 'VIP Yacht & Marine', ru: 'Яхты и Морские Круизы', ar: 'يخوت فاخرة ورحلات بحرية' }, tag: { en: 'Living Ocean + Wave Audio', ru: 'Океан + Живой шум волн', ar: 'محيط حي + صوت الأمواج' }, img: '/images/yacht-hero.jpg', desc: { en: 'Bioluminescent deep-sea theme with live ocean wave soundscape & 3D deck view.', ru: 'Атмосфера океана, живой шум волн, 3D-обзор и мгновенная бронь.', ar: 'تصميم بحري ساحر مع صوت أمواج البحر الحي وعرض ثلاثي الأبعاد.' } },
+      { id: 'rental', market: 'dubai', title: { en: 'Supercar & Exotic Rental', ru: 'Прокат Суперкаров', ar: 'تأجير سيارات رياضية' }, tag: { en: 'Carbon & Racing Gold', ru: 'Карбон и Гоночное Золото', ar: 'كاربون وذهب رياضي' }, img: '/images/rental-hero.jpg', desc: { en: 'Self-drive Lamborghini & Rolls-Royce with multi-day discount calculator.', ru: 'Lamborghini и Rolls-Royce с доставкой за 30 мин и авто-калькулятором.', ar: 'لامبورغيني ورولز رويس مع توصيل خلال 30 دقيقة وحاسبة خصومات.' } },
+      { id: 'stays', market: 'doha', title: { en: 'Luxury Villas & Hotels', ru: 'Виллы и Пентхаусы', ar: 'فلل فاخرة وبنتهاوس' }, tag: { en: 'Royal Bronze & Pearl', ru: 'Королевская Бронза', ar: 'برونز ملكي ولؤلؤ' }, img: '/images/stays-hero.jpg', desc: { en: 'Private beachfront infinity-pool villas & penthouses with direct booking.', ru: 'Приватные виллы с бассейном и пентхаусы без комиссий агрегаторов.', ar: 'فلل شاطئية بمسبح خاص وأجنحة فندقية بحجز مباشر فوري.' } }
     ];
     const dict = I18N[state.lang];
     document.getElementById('hub-cards').innerHTML = cards.map((c) => `
       <article class="luxury-card rounded-3xl overflow-hidden flex flex-col group cursor-pointer" data-launch-niche="${c.id}" data-launch-market="${c.market}">
         <div class="relative aspect-[16/10] overflow-hidden bg-black">
           <img src="${c.img}" alt="${esc(c.title[state.lang])}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" loading="lazy" />
-          <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[10px] uppercase tracking-wider accent-text font-semibold">${esc(c.tag)}</span>
+          <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[10px] uppercase tracking-wider accent-text font-semibold">${esc(c.tag[state.lang])}</span>
         </div>
         <div class="p-6 flex-1 flex flex-col justify-between gap-4">
           <div>
@@ -394,10 +397,10 @@ function renderFleetGrid() {
 
 // Interactive 3D & 360° Showroom (Supports real .glb <model-viewer> + AR + Drag-to-Rotate Orbital Preview)
 const FINISHES = [
-  { id: 'obsidian', name: 'Obsidian', swatch: '#181a20', filter: 'contrast(1.06) brightness(0.95)', glow: 'rgba(229,195,122,0.22)' },
-  { id: 'gold', name: 'Champagne Gold', swatch: '#d4af6a', filter: 'sepia(0.24) saturate(1.25) brightness(1.03)', glow: 'rgba(229,195,122,0.38)' },
-  { id: 'pearl', name: 'Pearl Ivory', swatch: '#e7e5e4', filter: 'brightness(1.12) contrast(1.04)', glow: 'rgba(255,255,255,0.28)' },
-  { id: 'ocean', name: 'Sapphire Aqua', swatch: '#22d3ee', filter: 'hue-rotate(15deg) saturate(1.3) brightness(1.02)', glow: 'rgba(56,226,232,0.36)' }
+  { id: 'obsidian', name: { en: 'Obsidian Black', ru: 'Чёрный обсидиан', ar: 'أسود أوبسيديان' }, swatch: '#181a20', filter: 'contrast(1.06) brightness(0.95)', glow: 'rgba(229,195,122,0.22)' },
+  { id: 'gold', name: { en: 'Champagne Gold', ru: 'Золото шампань', ar: 'ذهبي شامبين' }, swatch: '#d4af6a', filter: 'sepia(0.24) saturate(1.25) brightness(1.03)', glow: 'rgba(229,195,122,0.38)' },
+  { id: 'pearl', name: { en: 'Pearl Ivory', ru: 'Жемчужно-белый', ar: 'أبيض لؤلؤي' }, swatch: '#e7e5e4', filter: 'brightness(1.12) contrast(1.04)', glow: 'rgba(255,255,255,0.28)' },
+  { id: 'ocean', name: { en: 'Sapphire Aqua', ru: 'Сапфировый аква', ar: 'أزرق ياقوتي' }, swatch: '#22d3ee', filter: 'hue-rotate(15deg) saturate(1.3) brightness(1.02)', glow: 'rgba(56,226,232,0.36)' }
 ];
 
 function renderShowroom() {
@@ -416,7 +419,7 @@ function renderShowroom() {
   // Finish swatches
   document.getElementById('showroom-swatches').innerHTML = FINISHES.map((f) => {
     const active = f.id === finish.id;
-    return `<button type="button" data-finish="${f.id}" title="${f.name}" class="w-7 h-7 rounded-full border-2 transition ${active ? 'scale-110 border-white shadow-lg' : 'border-white/25 opacity-80 hover:opacity-100'}" style="background:${f.swatch}"></button>`;
+    return `<button type="button" data-finish="${f.id}" title="${esc(f.name[state.lang])}" class="w-7 h-7 rounded-full border-2 transition ${active ? 'scale-110 border-white shadow-lg' : 'border-white/25 opacity-80 hover:opacity-100'}" style="background:${f.swatch}"></button>`;
   }).join('');
 
   document.getElementById('sr-title').textContent = item.name;
@@ -604,7 +607,12 @@ function openDetailsModal(id) {
     box.innerHTML = `<span class="font-semibold">${esc(dict.badge_booked)} ${esc(formatShortDate(item.returnDate, state.lang))}, ${esc(item.returnTime)}</span><span class="text-[11px]">${esc(dict.next_free)} ${esc(item.nextFreeTime)}</span>`;
   }
 
-  document.getElementById('det-wa-btn').href = `https://wa.me/${state.whatsapp}?text=${encodeURIComponent(`Hello ${state.brand}! I would like to reserve ${item.name} in ${market.city.en}.`)}`;
+  const detWaMsg = state.lang === 'ar'
+    ? `مرحباً ${state.brand}! أرغب في حجز ${item.name} في ${market.city.ar}.`
+    : (state.lang === 'ru'
+      ? `Здравствуйте, ${state.brand}! Хочу забронировать ${item.name} в ${market.city.ru}.`
+      : `Hello ${state.brand}! I would like to reserve ${item.name} in ${market.city.en}.`);
+  document.getElementById('det-wa-btn').href = `https://wa.me/${state.whatsapp}?text=${encodeURIComponent(detWaMsg)}`;
   toggleModal('details-modal', true);
 }
 
@@ -622,8 +630,9 @@ function openBookingModal(itemId) {
 
 function buildReservationSummary(paidRef) {
   const calc = updatePriceCalculator();
-  const name = document.getElementById('f-name').value.trim() || 'VIP Guest';
-  const phone = document.getElementById('f-phone').value.trim() || 'Not specified';
+  const lang = state.lang;
+  const name = document.getElementById('f-name').value.trim() || (lang === 'ar' ? 'ضيف VIP' : (lang === 'ru' ? 'VIP-гость' : 'VIP Guest'));
+  const phone = document.getElementById('f-phone').value.trim() || (lang === 'ar' ? 'غير محدد' : (lang === 'ru' ? 'Не указан' : 'Not specified'));
   const durSel = document.getElementById('f-duration');
   const durLabel = durSel.options[durSel.selectedIndex]?.text || '';
   const date = document.getElementById('f-date').value;
@@ -632,6 +641,38 @@ function buildReservationSummary(paidRef) {
   const paySel = document.getElementById('f-payment');
   const payLabel = paySel.options[paySel.selectedIndex]?.text || '';
   const extra = document.getElementById('f-extra').value.trim();
+
+  if (lang === 'ar') {
+    const statusLine = paidRef ? `مدفوع ومؤكد (رقم #${paidRef})` : 'طلب حجز بأولوية';
+    return [
+      `مرحباً ${state.brand}! حجز VIP جديد (${calc.market.city.ar}):`,
+      `• الحالة: ${statusLine}`,
+      `• الضيف: ${name} (${phone})`,
+      `• الاختيار: ${calc.item.name}`,
+      `• الباقة: ${durLabel}`,
+      `• التاريخ والوقت: ${date} الساعة ${time}`,
+      `• الموقع: ${area}`,
+      extra ? `• ملاحظات: ${extra}` : null,
+      `• الإجمالي التقديري (${calc.market.vatLabel.ar}): ${calc.totalLocal.toLocaleString()} ${calc.market.currency} ($${calc.totalUsd})`,
+      `• الدفع: ${payLabel}`
+    ].filter(Boolean).join('\n');
+  }
+
+  if (lang === 'ru') {
+    const statusLine = paidRef ? `ОПЛАЧЕНО И ЗАКРЕПЛЕНО (Ref #${paidRef})` : 'Приоритетная заявка';
+    return [
+      `Здравствуйте, ${state.brand}! Новая VIP-бронь (${calc.market.city.ru}):`,
+      `• Статус: ${statusLine}`,
+      `• Гость: ${name} (${phone})`,
+      `• Выбор: ${calc.item.name}`,
+      `• Тариф: ${durLabel}`,
+      `• Дата и время: ${date} в ${time}`,
+      `• Локация: ${area}`,
+      extra ? `• Пожелания: ${extra}` : null,
+      `• Итого (${calc.market.vatLabel.ru}): ${calc.totalLocal.toLocaleString()} ${calc.market.currency} ($${calc.totalUsd})`,
+      `• Оплата: ${payLabel}`
+    ].filter(Boolean).join('\n');
+  }
 
   const statusLine = paidRef ? `PAID & LOCKED (Ref #${paidRef})` : 'Priority Request';
   return [
@@ -722,8 +763,9 @@ function strictLocalAiReply(userText) {
   const isBook = /book|reserv|how|airport|marina|брон|заказ|аэропорт|حجز|مطار|مرسى/.test(t);
 
   if (isAvail) {
-    const freeList = activeItems.filter((i) => i.status === 'available').map((i) => i.name).join(', ') || 'None';
-    const bookedList = activeItems.filter((i) => i.status === 'booked').map((i) => `${i.name} (${formatShortDate(i.returnDate, lang)} ${i.returnTime})`).join(', ') || 'None';
+    const emptyLbl = lang === 'ar' ? 'لا يوجد' : (lang === 'ru' ? 'Нет' : 'None');
+    const freeList = activeItems.filter((i) => i.status === 'available').map((i) => i.name).join(', ') || emptyLbl;
+    const bookedList = activeItems.filter((i) => i.status === 'booked').map((i) => `${i.name} (${formatShortDate(i.returnDate, lang)} ${i.returnTime})`).join(', ') || emptyLbl;
     if (lang === 'ru') return `Статус на сейчас: ✅ Свободно: ${freeList}. ⏳ Занято до: ${bookedList}. Нажмите «Открыть форму брони» или напишите в WhatsApp для фиксации!`;
     if (lang === 'ar') return `التوفر المباشر الآن: ✅ متاح فوراً: ${freeList}. ⏳ محجوز حتى: ${bookedList}. يمكنك تثبيت الحجز فوراً عبر النموذج أدناه أو واتساب!`;
     return `Live status right now: ✅ Available: ${freeList}. ⏳ Reserved until: ${bookedList}. Tap "Open Booking Form" below or message WhatsApp to lock your slot!`;
@@ -829,9 +871,11 @@ function renderAiChat() {
     .join('');
 
   const lastUser = [...state.chatHistory].reverse().find((m) => m.role === 'user');
-  const waText = lastUser
-    ? `Hello ${state.brand}! From AI Concierge: "${lastUser.text}"`
-    : `Hello ${state.brand}! I would like to book your VIP service.`;
+  const waText = state.lang === 'ar'
+    ? (lastUser ? `مرحباً ${state.brand}! من المساعد الذكي: "${lastUser.text}"` : `مرحباً ${state.brand}! أرغب في حجز خدمتكم الفاخرة.`)
+    : (state.lang === 'ru'
+      ? (lastUser ? `Здравствуйте, ${state.brand}! Из ИИ-чата: "${lastUser.text}"` : `Здравствуйте, ${state.brand}! Хочу оформить VIP-бронь.`)
+      : (lastUser ? `Hello ${state.brand}! From AI Concierge: "${lastUser.text}"` : `Hello ${state.brand}! I would like to book your VIP service.`));
   document.getElementById('wa-popup-link').href = `https://wa.me/${state.whatsapp}?text=${encodeURIComponent(waText)}`;
 }
 
@@ -844,7 +888,8 @@ async function sendUserChat(text) {
   const box = document.getElementById('ai-chat-messages');
   const typing = document.createElement('div');
   typing.className = 'flex justify-start';
-  typing.innerHTML = '<div class="px-3.5 py-2 rounded-2xl bg-white/[0.06] border border-white/10 accent-text text-[11px]">AI Concierge...</div>';
+  const typingLbl = state.lang === 'ar' ? 'المساعد الذكي يكتب...' : (state.lang === 'ru' ? 'ИИ-Консьерж печатает...' : 'AI Concierge...');
+  typing.innerHTML = `<div class="px-3.5 py-2 rounded-2xl bg-white/[0.06] border border-white/10 accent-text text-[11px]">${esc(typingLbl)}</div>`;
   box.appendChild(typing);
   box.scrollTop = box.scrollHeight;
 
@@ -1052,7 +1097,7 @@ function bindEvents() {
       const chargeLocal = isFull ? calc.totalLocal : calc.depLocal;
       const chargeUsd = isFull ? calc.totalUsd : calc.depUsd;
       state.pendingCheckout = { refId, item: calc.item, date, time, chargeLocal, chargeUsd, currency: calc.market.currency };
-      document.getElementById('chk-merchant-name').textContent = `${state.brand} (${calc.market.country.en})`;
+      document.getElementById('chk-merchant-name').textContent = `${state.brand} (${calc.market.country[state.lang]})`;
       document.getElementById('chk-item-name').textContent = calc.item.name;
       document.getElementById('chk-schedule-val').textContent = `${date} · ${time}`;
       document.getElementById('chk-amount-val').textContent = `${chargeLocal.toLocaleString()} ${calc.market.currency} ($${chargeUsd.toLocaleString()})`;
