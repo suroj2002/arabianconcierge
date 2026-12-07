@@ -37,6 +37,7 @@ const state = {
   selectedItemId: '',
   showroomItemId: '',
   showroomFinish: 'obsidian',
+  showroom3dActive: false,
   customGlbUrl: '',
   openFaq: 0,
   chatHistory: [],
@@ -146,7 +147,7 @@ function fallbackCopy(text) {
   document.body.removeChild(ta);
 }
 
-// Scroll Reveal Observer
+// Fail-Safe Scroll Reveal Observer (Never leaves cards invisible or overlapping!)
 function observeReveals() {
   const els = document.querySelectorAll('.reveal');
   if (!('IntersectionObserver' in window)) {
@@ -161,11 +162,21 @@ function observeReveals() {
           revealObserver.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.1, rootMargin: '0px 0px -24px 0px' });
+    }, { threshold: 0.01, rootMargin: '80px 0px 80px 0px' });
   }
   els.forEach((el) => {
-    if (!el.classList.contains('is-visible')) revealObserver.observe(el);
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 120) {
+      el.classList.add('is-visible');
+    } else if (!el.classList.contains('is-visible')) {
+      revealObserver.observe(el);
+    }
   });
+  // Hard safety guarantee: never allow any element to remain stuck invisible
+  clearTimeout(window.__revealSafety);
+  window.__revealSafety = setTimeout(() => {
+    document.querySelectorAll('.reveal:not(.is-visible)').forEach((el) => el.classList.add('is-visible'));
+  }, 450);
 }
 
 // Theme & Atmosphere Controller
@@ -239,7 +250,7 @@ function renderHub() {
     document.getElementById('brand-name-header').textContent = 'ARABIAN CONCIERGE';
     document.getElementById('brand-monogram').textContent = 'A';
     document.getElementById('brand-sub-header').textContent =
-      state.lang === 'ar' ? 'دبي · الرياض · الدوحة · مسقط' : (state.lang === 'ru' ? 'ДУБАЙ · ЭР-РИЯД · ДОХА · МАСКАТ' : 'DUBAI · RIYADH · DOHA · MUSCAT');
+      state.lang === 'ar' ? 'دبي · الرياض · جدة · الدوحة · مسقط' : (state.lang === 'ru' ? 'ДУБАЙ · ЭР-РИЯД · ДЖИДДА · ДОХА · МАСКАТ' : 'DUBAI · RIYADH · JEDDAH · DOHA · MUSCAT');
     document.title = state.lang === 'ar'
       ? 'Arabian Concierge — منصة الحجز الفاخر 4 في 1'
       : (state.lang === 'ru' ? 'Arabian Concierge — VIP-платформа 4-в-1' : 'Arabian Concierge — 4-in-1 VIP Luxury Suite');
@@ -374,7 +385,7 @@ function renderFleetGrid() {
       <article class="luxury-card rounded-2xl overflow-hidden flex flex-col group reveal ${idx % 2 === 0 ? 'reveal-left' : 'reveal-right'}" style="transition-delay:${idx * 75}ms">
         <div class="relative aspect-[16/10] overflow-hidden bg-black">
           <img src="${item.image}" alt="${esc(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500 ${isAvail ? '' : 'grayscale-[25%]'}" loading="lazy" />
-          <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[10px] uppercase tracking-wider accent-text font-semibold">${esc(item.tag[state.lang])}</span>
+          <span class="absolute bottom-3 start-3 px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-[10px] uppercase tracking-wider accent-text font-semibold">${esc(item.tag[state.lang])}</span>
           ${statusBadge}
         </div>
         <div class="p-5 flex-1 flex flex-col justify-between gap-3">
@@ -430,9 +441,13 @@ function renderShowroom() {
   if (glbWrap) glbWrap.classList.toggle('hidden', !state.isSetupMode);
 
   const stage = document.getElementById('showroom-stage');
-  const badgeText = state.lang === 'ar'
-    ? 'عرض تفاعلي 360° · اسحب للمعاينة'
-    : (state.lang === 'ru' ? 'Интерактивный 360° обзор · Потяните' : '360° Interactive Showroom · Drag to Inspect');
+  const launchLbl = state.lang === 'ar'
+    ? 'تشغيل العرض ثلاثي الأبعاد 360° الحقيقي'
+    : (state.lang === 'ru' ? 'Запустить живой 3D обзор 360°' : 'Launch Live 360° 3D Model');
+  const backPhotoLbl = state.lang === 'ar'
+    ? 'العودة لصورة HD'
+    : (state.lang === 'ru' ? 'Вернуться к фото HD' : 'Back to HD Photo');
+
   if (state.customGlbUrl) {
     stage.innerHTML = `
       <model-viewer
@@ -448,19 +463,38 @@ function renderShowroom() {
         class="w-full h-full">
       </model-viewer>
     `;
-  } else {
+  } else if (state.showroom3dActive && item.sketchfabId) {
     stage.innerHTML = `
-      <div id="orbital-box" class="relative w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing select-none overflow-hidden" style="perspective:1200px;background:radial-gradient(circle at 50% 50%, ${finish.glow} 0%, rgba(0,0,0,0.72) 72%);">
-        <img id="orbital-img" src="${item.image}" alt="${esc(item.name)}" draggable="false"
-          class="w-[88%] max-h-[340px] object-cover rounded-2xl shadow-2xl border border-white/15 transition-transform duration-150"
-          style="filter:${finish.filter}; transform: rotateY(0deg) rotateX(0deg) scale(1);" />
-        <div class="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] uppercase tracking-wider text-stone-200 flex items-center gap-1.5">
-          <i data-lucide="rotate-3d" class="w-3.5 h-3.5 accent-text"></i>
-          <span>${esc(badgeText)}</span>
-        </div>
+      <div class="relative w-full h-full bg-black">
+        <iframe
+          title="${esc(item.name)} 3D 360 Viewer"
+          src="https://sketchfab.com/models/${encodeURIComponent(item.sketchfabId)}/embed?autostart=1&autospin=0.25&ui_theme=dark&ui_infos=0&ui_watermark=0&ui_help=0&ui_settings=0&ui_vr=0"
+          frameborder="0"
+          allow="autoplay; fullscreen; xr-spatial-tracking"
+          allowfullscreen
+          class="w-full h-full">
+        </iframe>
+        <button type="button" id="toggle-3d-off" class="absolute top-3 end-3 z-10 px-3.5 py-1.5 rounded-full bg-black/80 hover:bg-black border border-white/20 text-white text-[11px] font-semibold backdrop-blur-md transition">
+          ${esc(backPhotoLbl)}
+        </button>
       </div>
     `;
-    bindOrbitalDrag();
+    const offBtn = document.getElementById('toggle-3d-off');
+    if (offBtn) offBtn.addEventListener('click', () => { state.showroom3dActive = false; renderShowroom(); if (window.lucide) window.lucide.createIcons(); });
+  } else {
+    stage.innerHTML = `
+      <div id="orbital-box" class="relative w-full h-full flex items-center justify-center select-none overflow-hidden" style="background:radial-gradient(circle at 50% 50%, ${finish.glow} 0%, rgba(0,0,0,0.72) 72%);">
+        <img id="orbital-img" src="${item.image}" alt="${esc(item.name)}" draggable="false"
+          class="w-[90%] max-h-[340px] object-cover rounded-2xl shadow-2xl border border-white/15 transition duration-300"
+          style="filter:${finish.filter};" />
+        <button type="button" id="launch-3d-btn" class="absolute inset-0 m-auto w-fit h-fit px-6 py-3.5 rounded-full accent-btn text-xs uppercase tracking-wider font-bold inline-flex items-center gap-2 shadow-2xl">
+          <i data-lucide="rotate-3d" class="w-4 h-4"></i>
+          <span>${esc(launchLbl)}</span>
+        </button>
+      </div>
+    `;
+    const launchBtn = document.getElementById('launch-3d-btn');
+    if (launchBtn) launchBtn.addEventListener('click', () => { state.showroom3dActive = true; renderShowroom(); });
   }
 }
 
@@ -618,6 +652,8 @@ function openDetailsModal(id) {
 
 function openBookingModal(itemId) {
   if (itemId) state.selectedItemId = itemId;
+  const brandTag = document.getElementById('modal-brand-tag');
+  if (brandTag) brandTag.textContent = state.brand;
   populateBookingSelects();
   const item = activeItems.find((i) => i.id === state.selectedItemId) || activeItems[0];
   if (item.status === 'booked' && item.returnDate) {
@@ -945,6 +981,11 @@ function bindEvents() {
     btn.addEventListener('click', () => {
       state.lang = btn.getAttribute('data-lang');
       state.chatHistory = [];
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('lang', state.lang);
+        window.history.replaceState({}, '', u.toString());
+      } catch (_) {}
       renderAll();
     });
   });
@@ -1024,6 +1065,7 @@ function bindEvents() {
     if (act === 'details') openDetailsModal(id);
     else if (act === '3d') {
       state.showroomItemId = id;
+      state.showroom3dActive = true;
       renderShowroom();
       if (window.lucide) window.lucide.createIcons();
       document.getElementById('showroom').scrollIntoView({ behavior: 'smooth' });
@@ -1193,9 +1235,13 @@ function bindEvents() {
     sendUserChat(val);
   });
   document.getElementById('ai-quick-chips').addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     const btn = e.target.closest('.ai-chip');
     if (!btn) return;
-    sendUserChat(btn.textContent);
+    const text = btn.textContent.trim();
+    document.getElementById('wa-popup').classList.remove('hidden');
+    sendUserChat(text);
   });
   document.getElementById('ai-open-booking').addEventListener('click', () => {
     document.getElementById('wa-popup').classList.add('hidden');

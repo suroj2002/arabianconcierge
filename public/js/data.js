@@ -14,7 +14,7 @@ export const MARKETS = {
     airport: 'DXB / DWC',
     defaultLang: 'en',
     defaultPhone: '971500000000',
-    marina: { en: 'Dubai Marina & Palm Jumeirah', ru: 'Dubai Marina и Palm Jumeirah', ar: 'دبي مارينا ونخلة جميرا' },
+    marina: { en: 'Dubai Marina & Palm Jumeirah', ru: 'Дубай Марина и Пальма Джумейра', ar: 'دبي مارينا ونخلة جميرا' },
     areas: {
       en: ['Dubai Marina', 'Downtown / Burj Khalifa', 'Palm Jumeirah', 'DXB Airport', 'DIFC', 'Abu Dhabi'],
       ru: ['Dubai Marina', 'Downtown / Burj Khalifa', 'Palm Jumeirah', 'Аэропорт DXB', 'DIFC', 'Абу-Даби'],
@@ -296,7 +296,7 @@ export const NICHES = {
         note: { en: 'Ready now · 25 min VIP dispatch', ru: 'Свободна · подача за 25 мин', ar: 'جاهزة الآن · وصول خلال 25 دقيقة' },
         image: '/images/hero-maybach.jpg',
         model3d: '/models/maybach.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: '53c739ff5512413e8d6c373c65b95047',
         amenities: {
           en: ['Chilled Evian Water', 'High-Speed 5G Wi-Fi', 'Massage Executive Seats', 'Privacy Blinds', 'Uniformed Protocol Driver', 'Flight Tracking'],
           ru: ['Охлаждённая вода Evian', 'Высокоскоростной 5G Wi-Fi', 'Кресла с массажем', 'Шторки приватности', 'Водитель в костюме', 'Контроль рейсов'],
@@ -318,7 +318,7 @@ export const NICHES = {
         note: { en: 'Corporate Diplomatic Roadshow', ru: 'Корпоративная бронь делегации', ar: 'حجز وفد دبلوماسي خاص' },
         image: '/images/story-bmw.jpg',
         model3d: '/models/bmw7.glb',
-        sketchfabId: 'a0b6c5f5d1a949d6a0a56a92f9c5b222',
+        sketchfabId: '0806c39847ae42e5996917f50527dda0',
         amenities: {
           en: ['31" Cinema Screen', 'Executive Lounge Seating', '5G Wi-Fi & USB-C', 'Chilled Refreshments', 'Acoustic Glass', 'Uniformed Chauffeur'],
           ru: ['Киноэкран 31"', 'Кресла Executive Lounge', '5G Wi-Fi и USB-C', 'Прохладительные напитки', 'Акустические стёкла', 'Водитель в костюме'],
@@ -340,7 +340,7 @@ export const NICHES = {
         note: { en: 'Last flagship unit today · Instant lock', ru: 'Последнее авто сегодня · мгновенная бронь', ar: 'آخر سيارة متاحة اليوم · تثبيت فوري' },
         image: '/images/car-cullinan.jpg',
         model3d: '/models/cullinan.glb',
-        sketchfabId: '8a0f3e60f9f848c096f6e7849c36b4f0',
+        sketchfabId: '61f16a1d5be2403abcdd8fa552f730f7',
         amenities: {
           en: ['Starlight Roof', 'VIP Protocol Chauffeur', 'Champagne Cooler', 'Red-Carpet Arrival', 'Privacy Glass', '5G Wi-Fi'],
           ru: ['Звёздное небо', 'VIP-водитель по протоколу', 'Охладитель напитков', 'Подача на VIP-события', 'Тонировка приватности', '5G Wi-Fi'],
@@ -362,7 +362,7 @@ export const NICHES = {
         note: { en: 'VIP Family Airport & Intercity Transfer', ru: 'VIP-трансфер семьи из аэропорта', ar: 'رحلة عائلية VIP من المطار' },
         image: '/images/car-vclass.jpg',
         model3d: '/models/vclass.glb',
-        sketchfabId: '3e2f5b4a1c8e4b6d8a2c3d4e5f6a7b8c',
+        sketchfabId: '61583f5c172f4e25a963e52e1e67c11a',
         amenities: {
           en: ['7 Captain Chairs', 'Conference Table', '8 Large Suitcases', '5G Wi-Fi & Power', 'Child Seat Available', 'Airport Meet & Greet'],
           ru: ['7 капитанских кресел', 'Бизнес-столик', 'До 8 больших чемоданов', '5G Wi-Fi и розетки', 'Детское кресло', 'Встреча в аэропорту'],
@@ -444,7 +444,7 @@ export const NICHES = {
         note: { en: 'Ready for 30-min delivery · Zero-scratch spec', ru: 'Готова к доставке за 30 мин', ar: 'جاهزة للتوصيل خلال 30 دقيقة' },
         image: '/images/rental-hero.jpg',
         model3d: '/models/huracan.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: 'd679af35b5694301a185c7454a700c73',
         amenities: {
           en: ['250 km Daily Included', 'Free Hotel Delivery', 'Comprehensive Insurance', 'Apple CarPlay', 'Sport Exhaust Mode', '24/7 Concierge'],
           ru: ['250 км/сутки включено', 'Бесплатная доставка к отелю', 'Полная страховка', 'Apple CarPlay', 'Спортивный выхлоп', 'Поддержка 24/7'],
@@ -466,7 +466,7 @@ export const NICHES = {
         note: { en: 'Available now · Instant 20% lock', ru: 'Свободна сейчас · мгновенная бронь', ar: 'متاحة الآن · تثبيت فوري 20%' },
         image: '/images/car-cullinan.jpg',
         model3d: '/models/cullinan.glb',
-        sketchfabId: '8a0f3e60f9f848c096f6e7849c36b4f0',
+        sketchfabId: '61f16a1d5be2403abcdd8fa552f730f7',
         amenities: {
           en: ['Starlight Headliner', '250 km/day Included', 'Free Airport Drop-off', 'Comprehensive Insurance', 'Massage Seats', 'No Hidden Charges'],
           ru: ['Потолок Звёздное небо', '250 км/день включено', 'Подача в аэропорт', 'Полная страховка', 'Массаж сидений', 'Прозрачный договор'],
@@ -488,7 +488,7 @@ export const NICHES = {
         note: { en: '3-day VIP Tourist Rental', ru: 'В аренде на 3 дня', ar: 'محجوزة لمدة 3 أيام' },
         image: '/images/hero-maybach.jpg',
         model3d: '/models/maybach.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: '53c739ff5512413e8d6c373c65b95047',
         amenities: {
           en: ['Burmester 4D Surround', 'Ambient 64-Color Cabin', 'Free Hotel Delivery', 'Full Insurance', '360° Park Cameras', '24/7 Support'],
           ru: ['Звук Burmester 4D', 'Подсветка 64 цвета', 'Доставка к отелю', 'Полная страховка', 'Камеры 360°', 'Поддержка 24/7'],
@@ -510,7 +510,7 @@ export const NICHES = {
         note: { en: 'Ready in showroom · Instant pickup', ru: 'Готова в шоуруме · быстрая выдача', ar: 'جاهزة في المعرض · استلام فوري' },
         image: '/images/story-bmw.jpg',
         model3d: '/models/bmw7.glb',
-        sketchfabId: 'a0b6c5f5d1a949d6a0a56a92f9c5b222',
+        sketchfabId: '0806c39847ae42e5996917f50527dda0',
         amenities: {
           en: ['Bowers & Wilkins Audio', '250 km/day Included', 'Free City Delivery', 'Full Insurance', 'Heads-Up Display', 'Instant Deposit Release'],
           ru: ['Аудио Bowers & Wilkins', '250 км/день', 'Бесплатная подача', 'Полная страховка', 'Проекция на стекло', 'Быстрый возврат депозита'],
@@ -541,22 +541,22 @@ export const NICHES = {
     },
     durations: {
       en: [
-        { value: '2h', label: '2 Hours Golden Sunset Cruise', mult: 2.0 },
-        { value: '4h', label: '4 Hours Signature Coastal Tour (-10%)', mult: 3.6 },
-        { value: '6h', label: '6 Hours Island Anchor & Swim (-15%)', mult: 5.1 },
-        { value: '8h', label: '8 Hours Full Day Superyacht (-20%)', mult: 6.4 }
+        { value: '2h', label: '2h Golden Sunset Cruise', mult: 2.0 },
+        { value: '4h', label: '4h Coastal Tour (-10%)', mult: 3.6 },
+        { value: '6h', label: '6h Island Anchor (-15%)', mult: 5.1 },
+        { value: '8h', label: '8h Full Day VIP (-20%)', mult: 6.4 }
       ],
       ru: [
-        { value: '2h', label: '2 часа — Закатный круиз', mult: 2.0 },
-        { value: '4h', label: '4 часа — Морская прогулка (-10%)', mult: 3.6 },
-        { value: '6h', label: '6 часов — Купание и острова (-15%)', mult: 5.1 },
-        { value: '8h', label: '8 часов — Полный день на яхте (-20%)', mult: 6.4 }
+        { value: '2h', label: '2 ч — Закатный круиз', mult: 2.0 },
+        { value: '4h', label: '4 ч — Морской тур (-10%)', mult: 3.6 },
+        { value: '6h', label: '6 ч — Острова (-15%)', mult: 5.1 },
+        { value: '8h', label: '8 ч — Полный день (-20%)', mult: 6.4 }
       ],
       ar: [
-        { value: '2h', label: 'ساعتان — رحلة الغروب الذهبي', mult: 2.0 },
-        { value: '4h', label: '4 ساعات — جولة بحرية فاخرة (خصم 10%)', mult: 3.6 },
-        { value: '6h', label: '6 ساعات — سباحة وجزر خاصة (خصم 15%)', mult: 5.1 },
-        { value: '8h', label: '8 ساعات — يوم كامل على اليخت (خصم 20%)', mult: 6.4 }
+        { value: '2h', label: 'ساعتان — رحلة الغروب', mult: 2.0 },
+        { value: '4h', label: '4 ساعات — جولة بحرية (-10%)', mult: 3.6 },
+        { value: '6h', label: '6 ساعات — جزر وسباحة (-15%)', mult: 5.1 },
+        { value: '8h', label: '8 ساعات — يوم كامل (-20%)', mult: 6.4 }
       ]
     },
     extraField: {
@@ -592,7 +592,7 @@ export const NICHES = {
         note: { en: 'Docked at VIP Berth · Ready for sunset sail', ru: 'У причала VIP · свободна на закат', ar: 'جاهز في المرسى لرحلة الغروب اليوم' },
         image: '/images/yacht-hero.jpg',
         model3d: '/models/yacht85.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: 'fd751411f3d74899a653efe214c97c97',
         amenities: {
           en: ['Deck Jacuzzi', '4 Luxury Cabins', 'Captain & 3 Crew', 'JL Audio Sound System', 'Underwater Blue LEDs', 'Fresh Towels & Ice'],
           ru: ['Джакузи на палубе', '4 люкс-каюты', 'Капитан и 3 экипажа', 'Звук JL Audio', 'Подводная LED-подсветка', 'Полотенца, лёд, напитки'],
@@ -612,9 +612,9 @@ export const NICHES = {
         returnTime: '20:00',
         nextFreeTime: '21:00',
         note: { en: 'Private Sunset Gala Charter', ru: 'Закрытый гала-круиз на закате', ar: 'حفل غروب خاص محجوز' },
-        image: '/images/yacht-hero.jpg',
+        image: '/images/yacht-sunseeker.jpg',
         model3d: '/models/yacht100.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: 'd8bda40b062c477890bab356e1c59173',
         amenities: {
           en: ['Hydraulic Beach Club', '5 VIP Suites', 'Live BBQ Station', '5-Star Hospitality Crew', 'Seabob & Slide Ready', 'Red-Carpet Boarding'],
           ru: ['Пляжный клуб на корме', '5 VIP-кают', 'Гриль-станция', 'Экипаж 5*', 'Seabob и водная горка', 'Красная дорожка'],
@@ -634,9 +634,9 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Most popular for families & sunset photos', ru: 'Хит для семей и фотосессий на закате', ar: 'الأكثر طلباً للعائلات ورحلات الغروب' },
-        image: '/images/yacht-hero.jpg',
+        image: '/images/yacht-azimut.jpg',
         model3d: '/models/azimut68.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: 'fd751411f3d74899a653efe214c97c97',
         amenities: {
           en: ['Italian Interior', 'Panoramic Flybridge', 'Captain & 2 Crew', 'Electric BBQ Grill', 'Bluetooth DJ Deck', 'Soft Drinks & Ice'],
           ru: ['Итальянский интерьер', 'Панорамный флайбридж', 'Капитан и 2 экипажа', 'Электрогриль', 'Bluetooth-аудио', 'Вода, лёд, напитки'],
@@ -656,9 +656,9 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Ready for romantic & VIP express cruise', ru: 'Идеальна для романтического круиза', ar: 'مثالي للرحلات الخاصة السريعة' },
-        image: '/images/yacht-hero.jpg',
+        image: '/images/yacht-riva.jpg',
         model3d: '/models/riva56.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: 'd8bda40b062c477890bab356e1c59173',
         amenities: {
           en: ['High-Speed 38 Knots', 'Teak Sun Loungers', 'Private Cabin & AC', 'Captain & Steward', 'Swimming Platform', 'Complimentary Refreshments'],
           ru: ['Скорость до 38 узлов', 'Тиковая палуба', 'Каюта с климат-контролем', 'Капитан и стюард', 'Платформа для купания', 'Напитки включены'],
@@ -740,7 +740,7 @@ export const NICHES = {
         note: { en: 'Available this week · Free airport Maybach', ru: 'Свободна на этой неделе · трансфер в подарок', ar: 'متاحة هذا الأسبوع · توصيل مطار مجاني' },
         image: '/images/stays-hero.jpg',
         model3d: '/models/villa.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {
           en: ['Private Sand Beach', 'Heated Infinity Pool', 'Private Cinema Room', 'Daily Housekeeping', '24/7 Gated Security', 'Chef Kitchen'],
           ru: ['Собственный пляж', 'Подогреваемый бассейн', 'Домашний кинотеатр', 'Ежедневная уборка', 'Охрана 24/7', 'Кухня шеф-повара'],
@@ -760,9 +760,9 @@ export const NICHES = {
         returnTime: '12:00',
         nextFreeTime: '15:00',
         note: { en: 'Executive Family Stay (Check-out in 2 days)', ru: 'Забронирован семьёй (выезд через 2 дня)', ar: 'محجوز لعائلة VIP (متاح بعد يومين)' },
-        image: '/images/stays-hero.jpg',
+        image: '/images/stays-penthouse.jpg',
         model3d: '/models/penthouse.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {
           en: ['Private Elevator', 'Sky Terrace Pool', 'Smart Home Control', '5-Star Hotel Gym & Spa', 'Valet Parking', '24/7 Concierge'],
           ru: ['Личный лифт', 'Бассейн на террасе', 'Умный дом', 'SPA и фитнес 5*', 'Валет-паркинг', 'Консьерж 24/7'],
@@ -782,9 +782,9 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: '100% walled privacy · Ideal for GCC families', ru: '100% приватность · идеально для семей', ar: 'خصوصية تامة 100% · مثالي للعائلات' },
-        image: '/images/stays-hero.jpg',
+        image: '/images/stays-desert.jpg',
         model3d: '/models/sanctuary.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {
           en: ['100% Private Pool', 'Private Majlis Lounge', 'In-Villa Breakfast', 'Private Spa Room', 'High-Speed Wi-Fi', 'Chauffeur On Call'],
           ru: ['Полностью закрытый бассейн', 'Приватный меджлис', 'Завтраки на вилле', 'Личный SPA', 'Быстрый Wi-Fi', 'Водитель по запросу'],
@@ -804,9 +804,9 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Instant confirmation · Flexible check-in', ru: 'Мгновенное подтверждение · гибкий заезд', ar: 'تأكيد فوري · تسجيل دخول مرن' },
-        image: '/images/stays-hero.jpg',
+        image: '/images/stays-marina.jpg',
         model3d: '/models/suite.glb',
-        sketchfabId: '6c667028f4d4406b992131846b8e30f6',
+        sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {
           en: ['Panoramic Balcony', 'Direct Marina Access', '5-Star Pool & Beach', 'Nespresso & Minibar', 'Express Check-in', '24/7 Room Service'],
           ru: ['Панорамный балкон', 'Выход к марине', 'Пляж и бассейн 5*', 'Nespresso и бар', 'Экспресс-заезд', 'Рум-сервис 24/7'],

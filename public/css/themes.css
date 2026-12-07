@@ -88,7 +88,7 @@ body {
 
 html[dir="rtl"] body,
 html[dir="rtl"] .font-editorial {
-  font-family: 'Cairo', 'Inter', sans-serif;
+  font-family: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif;
 }
 
 .font-editorial {
@@ -254,15 +254,14 @@ body.theme-ocean .hero-vignette::after {
   box-shadow: 0 22px 46px -20px rgba(var(--accent-rgb), 0.28);
 }
 
-/* Floating Scroll-Reveal Animations */
+/* Safe Vertical-Only Scroll-Reveal (Never overlaps horizontally or stays stuck!) */
 .reveal {
   opacity: 0;
-  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateY(14px);
+  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
-.reveal-left { transform: translateX(-44px); }
-.reveal-right { transform: translateX(44px); }
-.reveal-up { transform: translateY(32px); }
+.reveal-left, .reveal-right, .reveal-up { transform: translateY(14px); }
 .reveal.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);

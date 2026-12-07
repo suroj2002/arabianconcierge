@@ -21,7 +21,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/themes.css" />
 </head>
 <body class="theme-gold overflow-x-hidden selection:bg-amber-300/30 selection:text-amber-100">
@@ -34,15 +34,15 @@
   <!-- Sticky Navigation -->
   <header class="fixed top-0 inset-x-0 z-40 glass-nav border-b border-white/10">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
-      <a href="#top" class="flex items-center gap-2.5 min-w-0 shrink-0 sm:shrink">
+      <a href="#top" class="flex items-center gap-2.5 shrink-0">
         <span id="brand-monogram" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full accent-pill flex items-center justify-center font-editorial text-base sm:text-lg font-bold shrink-0">V</span>
-        <div class="hidden sm:block truncate">
-          <div id="brand-name-header" class="font-editorial text-lg sm:text-xl font-semibold tracking-[0.14em] uppercase text-white truncate">VELVET CONCIERGE</div>
-          <div id="brand-sub-header" class="text-[10px] tracking-[0.22em] uppercase accent-text">DUBAI · UAE</div>
+        <div class="hidden sm:block">
+          <div id="brand-name-header" class="font-editorial text-base sm:text-lg font-semibold tracking-[0.12em] uppercase text-white whitespace-nowrap">VELVET CONCIERGE</div>
+          <div id="brand-sub-header" class="text-[10px] tracking-[0.2em] uppercase accent-text whitespace-nowrap">DUBAI · UAE</div>
         </div>
       </a>
 
-      <nav id="main-nav" class="hidden lg:flex items-center gap-7 text-xs uppercase tracking-[0.15em] font-medium text-stone-300">
+      <nav id="main-nav" class="hidden lg:flex items-center gap-5 text-[11px] uppercase tracking-[0.12em] font-medium text-stone-300 whitespace-nowrap">
         <a href="#services" class="hover:text-white transition" data-i18n="nav_services">Experience</a>
         <a href="#fleet" class="hover:text-white transition" data-i18n="nav_fleet">Collection</a>
         <a href="#showroom" class="hover:text-white transition" data-i18n="nav_showroom">3D Showroom</a>
@@ -122,7 +122,7 @@
       <div class="absolute inset-0 hero-vignette"></div>
 
       <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 w-full">
-        <div class="max-w-2xl space-y-6 reveal reveal-left">
+        <div class="max-w-2xl space-y-6">
           <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[11px] uppercase tracking-[0.18em] accent-text font-semibold">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="hero-eyebrow-text">Private Chauffeur · 24/7 Dispatch</span>
@@ -304,8 +304,8 @@
       </div>
     </section>
 
-    <!-- Clean White-Label Footer (No public demo customizer leak!) -->
-    <footer id="contact" class="border-t border-white/10 bg-black/55 backdrop-blur-md pt-14 pb-8">
+    <!-- Clean White-Label Footer (Extra bottom padding so floating AI pill never overlaps) -->
+    <footer id="contact" class="border-t border-white/10 bg-black/55 backdrop-blur-md pt-14 pb-24">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 gap-8 pb-10 border-b border-white/10 text-xs text-stone-400">
         <div class="space-y-3">
           <div id="brand-name-footer" class="font-editorial text-2xl font-semibold tracking-[0.14em] uppercase text-white">VELVET CONCIERGE</div>
@@ -313,7 +313,7 @@
         </div>
         <div class="space-y-2">
           <div class="text-[11px] uppercase tracking-widest text-white font-semibold" data-i18n="footer_contact">Direct Concierge</div>
-          <div id="footer-phone" class="text-stone-200 font-medium">+971500000000</div>
+          <div><span id="footer-phone" dir="ltr" class="inline-block text-stone-200 font-medium">+971500000000</span></div>
           <div data-i18n="footer_dispatch">24/7 WhatsApp &amp; Priority Dispatch</div>
         </div>
         <div class="space-y-2.5">
@@ -408,7 +408,7 @@
     <div class="bg-[#11131b] border border-white/15 rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-5 shadow-2xl my-auto">
       <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div>
-          <div class="text-[11px] uppercase tracking-[0.2em] accent-text font-semibold" data-i18n="form_eyebrow">Priority Reservation</div>
+          <div class="text-[11px] uppercase tracking-[0.2em] accent-text font-semibold"><span id="modal-brand-tag"></span> · <span data-i18n="form_eyebrow">Priority Reservation</span></div>
           <h3 class="font-editorial text-2xl sm:text-3xl font-semibold text-white" data-i18n="form_title">Complete Your VIP Booking</h3>
         </div>
         <button type="button" id="close-booking-modal" class="p-2 rounded-full bg-white/5 hover:bg-white/10 text-stone-300"><i data-lucide="x" class="w-4 h-4"></i></button>
