@@ -1,0 +1,22 @@
+[build]
+  publish = "public"
+
+[[redirects]]
+  from = "/chauffeur"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/rental"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/yacht"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/stays"
+  to = "/index.html"
+  status = 200

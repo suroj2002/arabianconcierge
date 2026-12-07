@@ -1,0 +1,309 @@
+/* =========================================================
+   GCC Luxury 4-in-1 Dynamic WOW Theme Engine (V3)
+   Chameleon Palettes + Liquid Shimmer + Ocean Caustics + RTL
+   ========================================================= */
+
+:root {
+  --bg-base: #06070a;
+  --bg-section: #0b0d13;
+  --bg-card: rgba(18, 21, 30, 0.72);
+  --accent: #e0bd74;
+  --accent-deep: #b38637;
+  --accent-rgb: 224, 189, 116;
+  --accent-text-on: #090a0d;
+  --aurora-1: rgba(212, 175, 106, 0.16);
+  --aurora-2: rgba(140, 100, 38, 0.12);
+  --card-border: rgba(255, 255, 255, 0.09);
+  --card-hover: rgba(224, 189, 116, 0.42);
+}
+
+/* 1. VIP Chauffeur — Obsidian & Liquid Gold */
+body.theme-gold {
+  --bg-base: #06070a;
+  --bg-section: #0b0d13;
+  --bg-card: rgba(17, 20, 28, 0.74);
+  --accent: #e5c37a;
+  --accent-deep: #b58836;
+  --accent-rgb: 229, 195, 122;
+  --accent-text-on: #08090c;
+  --aurora-1: rgba(229, 195, 122, 0.18);
+  --aurora-2: rgba(168, 118, 42, 0.12);
+  --card-hover: rgba(229, 195, 122, 0.45);
+}
+
+/* 2. Supercar Rental — Carbon Obsidian & Racing Amber */
+body.theme-carbon {
+  --bg-base: #07070a;
+  --bg-section: #0e0e14;
+  --bg-card: rgba(20, 20, 27, 0.76);
+  --accent: #f4b942;
+  --accent-deep: #c97a16;
+  --accent-rgb: 244, 185, 66;
+  --accent-text-on: #09090d;
+  --aurora-1: rgba(244, 185, 66, 0.17);
+  --aurora-2: rgba(225, 29, 72, 0.11);
+  --card-hover: rgba(244, 185, 66, 0.48);
+}
+
+/* 3. Yacht & Marine — Deep Ocean Bioluminescence & Pearl Cyan */
+body.theme-ocean {
+  --bg-base: #030c17;
+  --bg-section: #061526;
+  --bg-card: rgba(8, 28, 48, 0.66);
+  --accent: #38e2e8;
+  --accent-deep: #0284c7;
+  --accent-rgb: 56, 226, 232;
+  --accent-text-on: #02121f;
+  --aurora-1: rgba(56, 226, 232, 0.22);
+  --aurora-2: rgba(14, 165, 233, 0.18);
+  --card-border: rgba(125, 211, 252, 0.14);
+  --card-hover: rgba(56, 226, 232, 0.55);
+}
+
+/* 4. Luxury Villas & Hotels — Royal Bronze & Warm Pearl */
+body.theme-bronze {
+  --bg-base: #0a0807;
+  --bg-section: #130f0d;
+  --bg-card: rgba(26, 21, 18, 0.74);
+  --accent: #e6b482;
+  --accent-deep: #a66938;
+  --accent-rgb: 230, 180, 130;
+  --accent-text-on: #120c08;
+  --aurora-1: rgba(230, 180, 130, 0.18);
+  --aurora-2: rgba(180, 108, 62, 0.13);
+  --card-hover: rgba(230, 180, 130, 0.45);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-base);
+  color: #f4f2ed;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.7s ease;
+}
+
+html[dir="rtl"] body,
+html[dir="rtl"] .font-editorial {
+  font-family: 'Cairo', 'Inter', sans-serif;
+}
+
+.font-editorial {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+html[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+/* Living Ambient Canvas Layer */
+#atmosphere-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.75;
+}
+
+/* Subtle Floating Aurora Glows */
+.aurora-orb {
+  position: fixed;
+  border-radius: 9999px;
+  filter: blur(110px);
+  pointer-events: none;
+  z-index: 0;
+  animation: floatOrb 18s ease-in-out infinite alternate;
+}
+
+.aurora-orb-1 {
+  top: -120px;
+  left: -80px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, var(--aurora-1) 0%, transparent 70%);
+}
+
+.aurora-orb-2 {
+  bottom: -140px;
+  right: -100px;
+  width: 560px;
+  height: 560px;
+  background: radial-gradient(circle, var(--aurora-2) 0%, transparent 70%);
+  animation-delay: -7s;
+}
+
+@keyframes floatOrb {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(40px, -30px, 0) scale(1.09); }
+  100% { transform: translate3d(-30px, 35px, 0) scale(0.96); }
+}
+
+/* Liquid Shimmer Accent Button */
+.accent-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(125deg, var(--accent) 0%, var(--accent-deep) 55%, var(--accent) 100%);
+  background-size: 200% 200%;
+  color: var(--accent-text-on);
+  box-shadow: 0 10px 30px -10px rgba(var(--accent-rgb), 0.45);
+  transition: transform 0.25s ease, filter 0.25s ease, box-shadow 0.25s ease;
+  animation: shimmerFlow 6s ease infinite;
+}
+
+.accent-btn:hover {
+  transform: translateY(-1.5px);
+  filter: brightness(1.07);
+  box-shadow: 0 16px 38px -10px rgba(var(--accent-rgb), 0.62);
+}
+
+.accent-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.75s ease;
+}
+
+.accent-btn:hover::after {
+  transform: translateX(120%);
+}
+
+@keyframes shimmerFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.accent-text {
+  color: var(--accent);
+}
+
+.accent-gradient-text {
+  background: linear-gradient(120deg, #ffffff 10%, var(--accent) 55%, #ffffff 95%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmerFlow 7s linear infinite;
+}
+
+.accent-pill {
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  color: var(--accent);
+}
+
+.accent-pill-active {
+  background: var(--accent);
+  color: var(--accent-text-on);
+  border-color: var(--accent);
+}
+
+.section-alt {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.015) 0%, var(--bg-section) 50%, rgba(255, 255, 255, 0.015) 100%);
+}
+
+/* Glassmorphism Navigation */
+.glass-nav {
+  background: color-mix(in srgb, var(--bg-base) 78%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Hero Cinematic Vignette */
+.hero-vignette {
+  background:
+    linear-gradient(95deg, color-mix(in srgb, var(--bg-base) 92%, transparent) 0%, color-mix(in srgb, var(--bg-base) 58%, transparent) 52%, color-mix(in srgb, var(--bg-base) 22%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-base) 55%, transparent) 0%, transparent 35%, var(--bg-base) 99%);
+}
+
+/* Ocean Caustic Shimmer Overlay (active only on Yacht theme) */
+body.theme-ocean .hero-vignette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 70% 65%, rgba(56, 226, 232, 0.16) 0%, transparent 58%);
+  pointer-events: none;
+  animation: oceanPulse 7s ease-in-out infinite alternate;
+}
+
+@keyframes oceanPulse {
+  0% { opacity: 0.45; transform: scale(1); }
+  100% { opacity: 0.95; transform: scale(1.06); }
+}
+
+/* Luxury 3D Glass Card with Hover Light-Sweep */
+.luxury-card {
+  position: relative;
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--card-border);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.luxury-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--card-hover);
+  box-shadow: 0 22px 46px -20px rgba(var(--accent-rgb), 0.28);
+}
+
+/* Floating Scroll-Reveal Animations */
+.reveal {
+  opacity: 0;
+  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.reveal-left { transform: translateX(-44px); }
+.reveal-right { transform: translateX(44px); }
+.reveal-up { transform: translateY(32px); }
+.reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Sound Wave Equalizer Bars */
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.eq-bars span {
+  width: 2.5px;
+  background: currentColor;
+  border-radius: 2px;
+  height: 4px;
+  transition: height 0.2s ease;
+}
+.eq-bars.playing span:nth-child(1) { animation: eqBounce 0.9s ease-in-out infinite; }
+.eq-bars.playing span:nth-child(2) { animation: eqBounce 0.7s ease-in-out 0.15s infinite; }
+.eq-bars.playing span:nth-child(3) { animation: eqBounce 1.05s ease-in-out 0.3s infinite; }
+.eq-bars.playing span:nth-child(4) { animation: eqBounce 0.8s ease-in-out 0.1s infinite; }
+
+@keyframes eqBounce {
+  0%, 100% { height: 3px; }
+  50% { height: 12px; }
+}
+
+/* 3D Showroom Stage */
+.stage-3d {
+  background: radial-gradient(circle at 50% 45%, rgba(var(--accent-rgb), 0.18) 0%, rgba(0, 0, 0, 0.65) 72%);
+}
+
+model-viewer {
+  width: 100%;
+  height: 100%;
+  --poster-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .aurora-orb, .accent-btn, .accent-gradient-text { animation: none !important; }
+}
