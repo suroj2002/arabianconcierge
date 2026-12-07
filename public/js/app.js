@@ -224,10 +224,22 @@ function applyLanguage() {
 function renderHub() {
   const hubSection = document.getElementById('studio-hub');
   const nicheShell = document.getElementById('niche-shell');
+  const mainNav = document.getElementById('main-nav');
+  const navBook = document.getElementById('nav-book-btn');
+  const mobBtn = document.getElementById('mobile-menu-btn');
+  const hubGenWrap = document.getElementById('hub-gen-wrap');
+
   if (state.view === 'hub') {
     hubSection.classList.remove('hidden');
     nicheShell.classList.add('hidden');
-    document.title = 'GCC Luxury Concierge Suite — 4-in-1 VIP Booking & AI Platform';
+    if (mainNav) mainNav.classList.add('lg:hidden');
+    if (navBook) navBook.classList.add('hidden');
+    if (mobBtn) mobBtn.classList.add('hidden');
+    if (hubGenWrap) hubGenWrap.classList.toggle('hidden', !state.isSetupMode);
+    document.getElementById('brand-name-header').textContent = 'ARABIAN CONCIERGE';
+    document.getElementById('brand-monogram').textContent = 'A';
+    document.getElementById('brand-sub-header').textContent = 'DUBAI · RIYADH · DOHA · MUSCAT';
+    document.title = 'Arabian Concierge — 4-in-1 VIP Luxury Suite';
     const cards = [
       { id: 'chauffeur', market: 'dubai', title: { en: 'VIP Chauffeur & Umrah', ru: 'VIP Водитель и Трансфер', ar: 'سائق خاص وتوصيل العمرة' }, tag: 'Obsidian & Liquid Gold', img: '/images/hero-maybach.jpg', desc: { en: 'Dubai, Riyadh & Jeddah airport/intercity executive fleet with live schedule.', ru: 'Дубай, Эр-Рияд и Джидда: флагманские авто с водителем 24/7.', ar: 'دبي، الرياض وجدة: أسطول فاخر مع سائق وتتبع حي للرحلات.' } },
       { id: 'yacht', market: 'dubai', title: { en: 'VIP Yacht & Marine', ru: 'Яхты и Морские Круизы', ar: 'يخوت فاخرة ورحلات بحرية' }, tag: 'Living Ocean + Wave Audio', img: '/images/yacht-hero.jpg', desc: { en: 'Bioluminescent deep-sea theme with live ocean wave soundscape & 3D deck view.', ru: 'Атмосфера океана, живой шум волн, 3D-обзор и мгновенная бронь.', ar: 'تصميم بحري ساحر مع صوت أمواج البحر الحي وعرض ثلاثي الأبعاد.' } },
@@ -256,6 +268,9 @@ function renderHub() {
   } else {
     hubSection.classList.add('hidden');
     nicheShell.classList.remove('hidden');
+    if (mainNav) mainNav.classList.remove('lg:hidden');
+    if (navBook) navBook.classList.remove('hidden');
+    if (mobBtn) mobBtn.classList.remove('hidden');
   }
 }
 
@@ -273,7 +288,7 @@ function renderNicheView() {
   document.getElementById('brand-sub-header').textContent = market.sub[state.lang];
   document.getElementById('footer-phone').textContent = '+' + state.whatsapp;
   document.getElementById('footer-addr').textContent = market.marina[state.lang];
-  document.getElementById('footer-copy').textContent = `© 2026 ${state.brand}. All rights reserved.`;
+  document.getElementById('footer-copy').textContent = `© 2026 ${state.brand}. ${dict.footer_rights}`;
   document.getElementById('wa-popup-brand').textContent = `${state.brand} AI · 24/7`;
   document.title = `${state.brand} — ${market.city[state.lang]} VIP Concierge`;
 
@@ -649,6 +664,7 @@ function toggleModal(id, show) {
 // Manager Live Dispatch Board
 function renderManagerBoard() {
   const box = document.getElementById('manager-fleet-list');
+  const dict = I18N[state.lang];
   box.innerHTML = activeItems.map((v) => {
     const isAvail = v.status === 'available';
     return `
@@ -656,7 +672,7 @@ function renderManagerBoard() {
         <div class="space-y-1">
           <div class="flex items-center gap-2">
             <span class="font-semibold text-sm text-white">${esc(v.name)}</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isAvail ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-200'}">${isAvail ? 'AVAILABLE' : 'RESERVED'}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isAvail ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-200'}">${esc(isAvail ? dict.mgr_avail : dict.mgr_booked)}</span>
           </div>
           <div class="text-[11px] text-stone-400">${esc(v.note[state.lang])}</div>
         </div>
@@ -664,7 +680,7 @@ function renderManagerBoard() {
           <input type="date" data-mgr-date="${v.id}" value="${v.returnDate || getOffsetIsoDate(1)}" class="px-2.5 py-1.5 rounded-lg bg-[#191c25] border border-white/10 text-[11px] text-white" />
           <input type="time" data-mgr-time="${v.id}" value="${v.returnTime || '18:00'}" class="px-2.5 py-1.5 rounded-lg bg-[#191c25] border border-white/10 text-[11px] text-white" />
           <button type="button" data-mgr-toggle="${v.id}" class="px-3.5 py-1.5 rounded-full text-[11px] font-bold transition ${isAvail ? 'bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/40' : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/40'}">
-            ${isAvail ? 'Mark Reserved' : 'Mark Free'}
+            ${esc(isAvail ? dict.mgr_mark_booked : dict.mgr_mark_free)}
           </button>
         </div>
       </div>
@@ -914,8 +930,20 @@ function bindEvents() {
     state.customGlbUrl = '';
     if (soundscape.playing) soundscape.stop();
     loadNicheItems();
+    try {
+      window.history.pushState({ view: 'niche', nicheId: state.nicheId, marketId: state.marketId }, '', `/${state.nicheId}?market=${state.marketId}&lang=${state.lang}`);
+    } catch (_) {}
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  window.addEventListener('popstate', () => {
+    initFromUrl();
+    renderAll();
+  });
+
+  document.getElementById('services-grid').addEventListener('click', (e) => {
+    if (e.target.closest('.service-card')) openBookingModal();
   });
 
   document.getElementById('hub-open-gen-btn').addEventListener('click', () => {
@@ -1060,7 +1088,7 @@ function bindEvents() {
 
     toggleModal('checkout-modal', false);
     const detailsEl = document.getElementById('form-sent-details');
-    detailsEl.innerHTML = `✅ <strong>${esc(chargeLocal.toLocaleString())} ${esc(currency)}</strong> · Ref #${esc(refId)} · ${esc(item.name)} (${esc(date)} ${esc(time)}). <button type="button" id="send-paid-wa" class="underline accent-text font-bold ml-1">Send Receipt to WhatsApp →</button>`;
+    detailsEl.innerHTML = `✅ <strong>${esc(chargeLocal.toLocaleString())} ${esc(currency)}</strong> · Ref #${esc(refId)} · ${esc(item.name)} (${esc(date)} ${esc(time)}). <button type="button" id="send-paid-wa" class="underline accent-text font-bold ms-1">${esc(I18N[state.lang].send_receipt_wa)}</button>`;
     document.getElementById('form-success-box').classList.remove('hidden');
     document.getElementById('send-paid-wa').addEventListener('click', () => {
       window.open(`https://wa.me/${state.whatsapp}?text=${encodeURIComponent(buildReservationSummary(refId))}`, '_blank', 'noopener,noreferrer');
