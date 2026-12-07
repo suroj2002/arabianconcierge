@@ -91,6 +91,37 @@ html[dir="rtl"] .font-editorial {
   font-family: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif;
 }
 
+/* Arabic RTL Typography: Never break cursive connections & give diacritics breathing room */
+html[dir="rtl"] * {
+  letter-spacing: 0 !important;
+}
+
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3 {
+  line-height: 1.42 !important;
+}
+
+/* Logical RTL/LTR safe padding for select dropdowns */
+select.vip-select {
+  padding-inline-start: 0.875rem;
+  padding-inline-end: 2.25rem;
+}
+
+/* 3D Iframe Loading Spinner */
+.spinner-ring {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--accent);
+  animation: spin3d 0.85s linear infinite;
+}
+
+@keyframes spin3d {
+  to { transform: rotate(360deg); }
+}
+
 .font-editorial {
   font-family: 'Cormorant Garamond', Georgia, serif;
 }

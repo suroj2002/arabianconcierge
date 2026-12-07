@@ -14,7 +14,8 @@ export const MARKETS = {
     airport: 'DXB / DWC',
     defaultLang: 'en',
     defaultPhone: '971500000000',
-    marina: { en: 'Dubai Marina & Palm Jumeirah', ru: 'Дубай Марина и Пальма Джумейра', ar: 'دبي مارينا ونخلة جميرا' },
+    phonePlaceholder: '+971 50 123 4567',
+    marina: { en: 'Dubai Marina & Palm Jumeirah', ru: 'Дубай Марина и Палм-Джумейра', ar: 'دبي مارينا ونخلة جميرا' },
     areas: {
       en: ['Dubai Marina', 'Downtown / Burj Khalifa', 'Palm Jumeirah', 'DXB Airport', 'DIFC', 'Abu Dhabi'],
       ru: ['Dubai Marina', 'Downtown / Burj Khalifa', 'Palm Jumeirah', 'Аэропорт DXB', 'DIFC', 'Абу-Даби'],
@@ -56,6 +57,7 @@ export const MARKETS = {
     airport: 'RUH (King Khalid)',
     defaultLang: 'ar',
     defaultPhone: '966500000000',
+    phonePlaceholder: '+966 50 123 4567',
     marina: { en: 'Diriyah & KAFD Riyadh', ru: 'Дирия и KAFD Эр-Рияд', ar: 'الدرعية ومركز الملك عبدالله المالي' },
     areas: {
       en: ['KAFD Financial District', 'Olaya & Kingdom Tower', 'RUH Airport', 'Diplomatic Quarter', 'Diriyah'],
@@ -98,6 +100,7 @@ export const MARKETS = {
     airport: 'JED (King Abdulaziz)',
     defaultLang: 'ar',
     defaultPhone: '966500000000',
+    phonePlaceholder: '+966 55 123 4567',
     marina: { en: 'Jeddah Yacht Club & Red Sea', ru: 'Jeddah Yacht Club и Красное море', ar: 'نادي جدة لليخوت والبحر الأحمر' },
     areas: {
       en: ['JED Airport Terminal 1', 'Makkah Clock Tower / Haram', 'Madinah Al-Munawwarah', 'Jeddah Yacht Club', 'Obhur Red Sea'],
@@ -140,6 +143,7 @@ export const MARKETS = {
     airport: 'DOH (Hamad Intl)',
     defaultLang: 'en',
     defaultPhone: '97450000000',
+    phonePlaceholder: '+974 5512 3456',
     marina: { en: 'The Pearl-Qatar & Lusail Marina', ru: 'The Pearl и Lusail Marina', ar: 'اللؤلؤة ومارينا لوسيل' },
     areas: {
       en: ['Hamad Intl Airport (DOH)', 'The Pearl-Qatar', 'Lusail Marina', 'West Bay', 'Katara & Msheireb'],
@@ -182,6 +186,7 @@ export const MARKETS = {
     airport: 'MCT (Muscat Intl)',
     defaultLang: 'en',
     defaultPhone: '96890000000',
+    phonePlaceholder: '+968 9123 4567',
     marina: { en: 'Al Mouj Marina & Daymaniyat', ru: 'Al Mouj Marina и Дайманият', ar: 'مرسى الموج وجزر الديمانيات' },
     areas: {
       en: ['Muscat Intl Airport (MCT)', 'Al Mouj Marina', 'Shatti Al Qurum', 'Jebel Akhdar', 'Nizwa & Wahiba Sands'],
@@ -229,8 +234,8 @@ export const NICHES = {
     themeClass: 'theme-gold',
     soundMode: 'lounge',
     defaultBrand: 'ROYAL CHAUFFEUR',
-    heroImage: '/images/hero-maybach.jpg',
-    storyImage: '/images/story-bmw.jpg',
+    heroImage: '/images/hero-maybach.webp',
+    storyImage: '/images/story-bmw.webp',
     unitLabel: { en: '/ 5 hrs', ru: '/ 5 часов', ar: '/ 5 ساعات' },
     badge: { en: 'Private Chauffeur · 24/7 Dispatch', ru: 'Личный водитель VIP · 24/7', ar: 'سائق خاص VIP · على مدار الساعة' },
     heroTitle: {
@@ -294,7 +299,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Ready now · 25 min VIP dispatch', ru: 'Свободна · подача за 25 мин', ar: 'جاهزة الآن · وصول خلال 25 دقيقة' },
-        image: '/images/hero-maybach.jpg',
+        image: '/images/hero-maybach.webp',
         model3d: '/models/maybach.glb',
         sketchfabId: '53c739ff5512413e8d6c373c65b95047',
         amenities: {
@@ -316,7 +321,7 @@ export const NICHES = {
         returnTime: '18:00',
         nextFreeTime: '18:30',
         note: { en: 'Corporate Diplomatic Roadshow', ru: 'Корпоративная бронь делегации', ar: 'حجز وفد دبلوماسي خاص' },
-        image: '/images/story-bmw.jpg',
+        image: '/images/story-bmw.webp',
         model3d: '/models/bmw7.glb',
         sketchfabId: '0806c39847ae42e5996917f50527dda0',
         amenities: {
@@ -338,7 +343,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Last flagship unit today · Instant lock', ru: 'Последнее авто сегодня · мгновенная бронь', ar: 'آخر سيارة متاحة اليوم · تثبيت فوري' },
-        image: '/images/car-cullinan.jpg',
+        image: '/images/car-cullinan.webp',
         model3d: '/models/cullinan.glb',
         sketchfabId: '61f16a1d5be2403abcdd8fa552f730f7',
         amenities: {
@@ -360,7 +365,7 @@ export const NICHES = {
         returnTime: '14:00',
         nextFreeTime: '14:30',
         note: { en: 'VIP Family Airport & Intercity Transfer', ru: 'VIP-трансфер семьи из аэропорта', ar: 'رحلة عائلية VIP من المطار' },
-        image: '/images/car-vclass.jpg',
+        image: '/images/car-vclass.webp',
         model3d: '/models/vclass.glb',
         sketchfabId: '61583f5c172f4e25a963e52e1e67c11a',
         amenities: {
@@ -377,8 +382,8 @@ export const NICHES = {
     themeClass: 'theme-carbon',
     soundMode: 'lounge',
     defaultBrand: 'APEX EXOTICS',
-    heroImage: '/images/rental-hero.jpg',
-    storyImage: '/images/car-cullinan.jpg',
+    heroImage: '/images/rental-hero.webp',
+    storyImage: '/images/car-cullinan.webp',
     unitLabel: { en: '/ day', ru: '/ сутки', ar: '/ يوم' },
     badge: { en: 'Self-Drive Exotics · 30-Min Door Delivery', ru: 'Аренда суперкаров · Доставка за 30 мин', ar: 'تأجير سيارات فاخرة · توصيل خلال 30 دقيقة' },
     heroTitle: {
@@ -442,9 +447,9 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Ready for 30-min delivery · Zero-scratch spec', ru: 'Готова к доставке за 30 мин', ar: 'جاهزة للتوصيل خلال 30 دقيقة' },
-        image: '/images/rental-lambo.jpg',
+        image: '/images/rental-lambo.webp',
         model3d: '/models/huracan.glb',
-        sketchfabId: 'd679af35b5694301a185c7454a700c73',
+        sketchfabId: '2650599973b649ddb4460ff6c03e4aa2',
         amenities: {
           en: ['250 km Daily Included', 'Free Hotel Delivery', 'Comprehensive Insurance', 'Apple CarPlay', 'Sport Exhaust Mode', '24/7 Concierge'],
           ru: ['250 км/сутки включено', 'Бесплатная доставка к отелю', 'Полная страховка', 'Apple CarPlay', 'Спортивный выхлоп', 'Поддержка 24/7'],
@@ -464,7 +469,7 @@ export const NICHES = {
         returnTime: '19:00',
         nextFreeTime: '20:00',
         note: { en: '3-day VIP Marina Rental', ru: 'В аренде на 3 дня', ar: 'محجوزة لمدة 3 أيام' },
-        image: '/images/rental-ferrari.jpg',
+        image: '/images/rental-ferrari.webp',
         model3d: '/models/ferrari.glb',
         sketchfabId: '8a86c4d634f64f8b8ee836bc93fa6ac8',
         amenities: {
@@ -476,8 +481,8 @@ export const NICHES = {
       {
         id: 'cullinan-bb',
         category: 'suv',
-        name: 'Rolls-Royce Cullinan Black Badge',
-        tag: { en: 'Ultra-Luxury SUV', ru: 'Ультра-люкс SUV', ar: 'دفع رباعي ملكي' },
+        name: 'Rolls-Royce Cullinan Series II',
+        tag: { en: 'Pearl Luxury SUV', ru: 'Ультра-люкс SUV', ar: 'دفع رباعي ملكي' },
         specs: { en: 'V12 · 600 HP · Bespoke Leather · Self-Drive', ru: 'V12 · 600 л.с. · Без водителя', ar: 'V12 · 600 حصان · قيادة ذاتية' },
         baseUsd: 1150,
         status: 'available',
@@ -486,7 +491,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Available now · Instant 20% lock', ru: 'Свободна сейчас · мгновенная бронь', ar: 'متاحة الآن · تثبيت فوري 20%' },
-        image: '/images/car-cullinan.jpg',
+        image: '/images/car-cullinan.webp',
         model3d: '/models/cullinan.glb',
         sketchfabId: '61f16a1d5be2403abcdd8fa552f730f7',
         amenities: {
@@ -508,7 +513,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Ready in showroom · Instant pickup', ru: 'Готова в шоуруме · быстрая выдача', ar: 'جاهزة في المعرض · استلام فوري' },
-        image: '/images/story-bmw.jpg',
+        image: '/images/story-bmw.webp',
         model3d: '/models/bmw7.glb',
         sketchfabId: '0806c39847ae42e5996917f50527dda0',
         amenities: {
@@ -525,8 +530,8 @@ export const NICHES = {
     themeClass: 'theme-ocean',
     soundMode: 'ocean',
     defaultBrand: 'AZURE SUPERYACHTS',
-    heroImage: '/images/yacht-hero.jpg',
-    storyImage: '/images/yacht-hero.jpg',
+    heroImage: '/images/yacht-hero.webp',
+    storyImage: '/images/yacht-hero.webp',
     unitLabel: { en: '/ hour', ru: '/ час', ar: '/ ساعة' },
     badge: { en: 'Private Yacht Charter · Live Ocean Soundscape', ru: 'Приватные яхты VIP · Атмосфера океана', ar: 'تأجير يخوت فاخرة · أجواء البحر الحية' },
     heroTitle: {
@@ -590,7 +595,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Docked at VIP Berth · Ready for sunset sail', ru: 'У причала VIP · свободна на закат', ar: 'جاهز في المرسى لرحلة الغروب اليوم' },
-        image: '/images/yacht-hero.jpg',
+        image: '/images/yacht-hero.webp',
         model3d: '/models/yacht85.glb',
         sketchfabId: 'fd751411f3d74899a653efe214c97c97',
         amenities: {
@@ -612,7 +617,7 @@ export const NICHES = {
         returnTime: '20:00',
         nextFreeTime: '21:00',
         note: { en: 'Private Sunset Gala Charter', ru: 'Закрытый гала-круиз на закате', ar: 'حفل غروب خاص محجوز' },
-        image: '/images/yacht-sunseeker.jpg',
+        image: '/images/yacht-sunseeker.webp',
         model3d: '/models/yacht100.glb',
         sketchfabId: 'd8bda40b062c477890bab356e1c59173',
         amenities: {
@@ -634,7 +639,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Most popular for families & sunset photos', ru: 'Хит для семей и фотосессий на закате', ar: 'الأكثر طلباً للعائلات ورحلات الغروب' },
-        image: '/images/yacht-azimut.jpg',
+        image: '/images/yacht-azimut.webp',
         model3d: '/models/azimut68.glb',
         sketchfabId: 'fd751411f3d74899a653efe214c97c97',
         amenities: {
@@ -656,7 +661,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Ready for romantic & VIP express cruise', ru: 'Идеальна для романтического круиза', ar: 'مثالي للرحلات الخاصة السريعة' },
-        image: '/images/yacht-riva.jpg',
+        image: '/images/yacht-riva.webp',
         model3d: '/models/riva56.glb',
         sketchfabId: 'd8bda40b062c477890bab356e1c59173',
         amenities: {
@@ -673,8 +678,8 @@ export const NICHES = {
     themeClass: 'theme-bronze',
     soundMode: 'lounge',
     defaultBrand: 'PALM ROYAL RESIDENCES',
-    heroImage: '/images/stays-hero.jpg',
-    storyImage: '/images/stays-hero.jpg',
+    heroImage: '/images/stays-hero.webp',
+    storyImage: '/images/stays-hero.webp',
     unitLabel: { en: '/ night', ru: '/ ночь', ar: '/ ليلة' },
     badge: { en: 'Private Villas & Penthouses · Direct Concierge', ru: 'Приватные виллы и пентхаусы · 24/7', ar: 'فلل خاصة وبنتهاوس فاخر · حجز مباشر' },
     heroTitle: {
@@ -738,7 +743,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Available this week · Free airport Maybach', ru: 'Свободна на этой неделе · трансфер в подарок', ar: 'متاحة هذا الأسبوع · توصيل مطار مجاني' },
-        image: '/images/stays-hero.jpg',
+        image: '/images/stays-hero.webp',
         model3d: '/models/villa.glb',
         sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {
@@ -760,7 +765,7 @@ export const NICHES = {
         returnTime: '12:00',
         nextFreeTime: '15:00',
         note: { en: 'Executive Family Stay (Check-out in 2 days)', ru: 'Забронирован семьёй (выезд через 2 дня)', ar: 'محجوز لعائلة VIP (متاح بعد يومين)' },
-        image: '/images/stays-penthouse.jpg',
+        image: '/images/stays-penthouse.webp',
         model3d: '/models/penthouse.glb',
         sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {
@@ -782,7 +787,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: '100% walled privacy · Ideal for GCC families', ru: '100% приватность · идеально для семей', ar: 'خصوصية تامة 100% · مثالي للعائلات' },
-        image: '/images/stays-desert.jpg',
+        image: '/images/stays-desert.webp',
         model3d: '/models/sanctuary.glb',
         sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {
@@ -804,7 +809,7 @@ export const NICHES = {
         returnTime: '',
         nextFreeTime: '',
         note: { en: 'Instant confirmation · Flexible check-in', ru: 'Мгновенное подтверждение · гибкий заезд', ar: 'تأكيد فوري · تسجيل دخول مرن' },
-        image: '/images/stays-marina.jpg',
+        image: '/images/stays-marina.webp',
         model3d: '/models/suite.glb',
         sketchfabId: '35c6623880304df1adb10177a31dcc21',
         amenities: {

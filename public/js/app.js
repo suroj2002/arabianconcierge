@@ -101,10 +101,19 @@ function initFromUrl() {
 
 function loadNicheItems() {
   const niche = NICHES[state.nicheId];
-  activeItems = niche.items.map((item) => ({
-    ...item,
-    returnDate: item.status === 'booked' ? getOffsetIsoDate(item.returnOffsetDays || 1) : ''
-  }));
+  activeItems = niche.items.map((item) => {
+    let img = item.image;
+    // Ensure non-Dubai Stays markets (e.g. Doha, Riyadh, Muscat) use landmark-free coastal/desert luxury imagery
+    if (state.nicheId === 'stays' && state.marketId !== 'dubai') {
+      if (item.id === 'palm-villa-6br') img = '/images/stays-marina.webp';
+      else if (item.id === 'sky-penthouse-4br') img = '/images/stays-desert.webp';
+    }
+    return {
+      ...item,
+      image: img,
+      returnDate: item.status === 'booked' ? getOffsetIsoDate(item.returnOffsetDays || 1) : ''
+    };
+  });
   state.selectedItemId = activeItems[0].id;
   state.showroomItemId = activeItems[0].id;
   state.filter = 'all';
@@ -255,10 +264,10 @@ function renderHub() {
       ? 'Arabian Concierge — منصة الحجز الفاخر 4 في 1'
       : (state.lang === 'ru' ? 'Arabian Concierge — VIP-платформа 4-в-1' : 'Arabian Concierge — 4-in-1 VIP Luxury Suite');
     const cards = [
-      { id: 'chauffeur', market: 'dubai', title: { en: 'VIP Chauffeur & Umrah', ru: 'VIP Водитель и Трансфер', ar: 'سائق خاص وتوصيل العمرة' }, tag: { en: 'Obsidian & Liquid Gold', ru: 'Обсидиан и Жидкое Золото', ar: 'الذهب السائل والأوبسيديان' }, img: '/images/hero-maybach.jpg', desc: { en: 'Dubai, Riyadh & Jeddah airport/intercity executive fleet with live schedule.', ru: 'Дубай, Эр-Рияд и Джидда: флагманские авто с водителем 24/7.', ar: 'دبي، الرياض وجدة: أسطول فاخر مع سائق وتتبع حي للرحلات.' } },
-      { id: 'yacht', market: 'dubai', title: { en: 'VIP Yacht & Marine', ru: 'Яхты и Морские Круизы', ar: 'يخوت فاخرة ورحلات بحرية' }, tag: { en: 'Living Ocean + Wave Audio', ru: 'Океан + Живой шум волн', ar: 'محيط حي + صوت الأمواج' }, img: '/images/yacht-hero.jpg', desc: { en: 'Bioluminescent deep-sea theme with live ocean wave soundscape & 3D deck view.', ru: 'Атмосфера океана, живой шум волн, 3D-обзор и мгновенная бронь.', ar: 'تصميم بحري ساحر مع صوت أمواج البحر الحي وعرض ثلاثي الأبعاد.' } },
-      { id: 'rental', market: 'dubai', title: { en: 'Supercar & Exotic Rental', ru: 'Прокат Суперкаров', ar: 'تأجير سيارات رياضية' }, tag: { en: 'Carbon & Racing Gold', ru: 'Карбон и Гоночное Золото', ar: 'كاربون وذهب رياضي' }, img: '/images/rental-hero.jpg', desc: { en: 'Self-drive Lamborghini & Rolls-Royce with multi-day discount calculator.', ru: 'Lamborghini и Rolls-Royce с доставкой за 30 мин и авто-калькулятором.', ar: 'لامبورغيني ورولز رويس مع توصيل خلال 30 دقيقة وحاسبة خصومات.' } },
-      { id: 'stays', market: 'doha', title: { en: 'Luxury Villas & Hotels', ru: 'Виллы и Пентхаусы', ar: 'فلل فاخرة وبنتهاوس' }, tag: { en: 'Royal Bronze & Pearl', ru: 'Королевская Бронза', ar: 'برونز ملكي ولؤلؤ' }, img: '/images/stays-hero.jpg', desc: { en: 'Private beachfront infinity-pool villas & penthouses with direct booking.', ru: 'Приватные виллы с бассейном и пентхаусы без комиссий агрегаторов.', ar: 'فلل شاطئية بمسبح خاص وأجنحة فندقية بحجز مباشر فوري.' } }
+      { id: 'chauffeur', market: 'dubai', title: { en: 'VIP Chauffeur & Umrah', ru: 'VIP Водитель и Трансфер', ar: 'سائق خاص وتوصيل العمرة' }, tag: { en: 'Obsidian & Liquid Gold', ru: 'Обсидиан и Жидкое Золото', ar: 'الذهب السائل والأوبسيديان' }, img: '/images/hero-maybach.webp', desc: { en: 'Dubai, Riyadh & Jeddah airport/intercity executive fleet with live schedule.', ru: 'Дубай, Эр-Рияд и Джидда: флагманские авто с водителем 24/7.', ar: 'دبي، الرياض وجدة: أسطول فاخر مع سائق وتتبع حي للرحلات.' } },
+      { id: 'yacht', market: 'dubai', title: { en: 'VIP Yacht & Marine', ru: 'Яхты и Морские Круизы', ar: 'يخوت فاخرة ورحلات بحرية' }, tag: { en: 'Living Ocean + Wave Audio', ru: 'Океан + Живой шум волн', ar: 'محيط حي + صوت الأمواج' }, img: '/images/yacht-hero.webp', desc: { en: 'Bioluminescent deep-sea theme with live ocean wave soundscape & 3D deck view.', ru: 'Атмосфера океана, живой шум волн, 3D-обзор и мгновенная бронь.', ar: 'تصميم بحري ساحر مع صوت أمواج البحر الحي وعرض ثلاثي الأبعاد.' } },
+      { id: 'rental', market: 'dubai', title: { en: 'Supercar & Exotic Rental', ru: 'Прокат Суперкаров', ar: 'تأجير سيارات رياضية' }, tag: { en: 'Carbon & Racing Gold', ru: 'Карбон и Гоночное Золото', ar: 'كاربون وذهب رياضي' }, img: '/images/rental-hero.webp', desc: { en: 'Self-drive Lamborghini & Rolls-Royce with multi-day discount calculator.', ru: 'Lamborghini и Rolls-Royce с доставкой за 30 мин и авто-калькулятором.', ar: 'لامبورغيني ورولز رويس مع توصيل خلال 30 دقيقة وحاسبة خصومات.' } },
+      { id: 'stays', market: 'doha', title: { en: 'Luxury Villas & Hotels', ru: 'Виллы и Пентхаусы', ar: 'فلل فاخرة وبنتهاوس' }, tag: { en: 'Royal Bronze & Pearl', ru: 'Королевская Бронза', ar: 'برونز ملكي ولؤلؤ' }, img: '/images/stays-marina.webp', desc: { en: 'Private beachfront infinity-pool villas & penthouses with direct booking.', ru: 'Приватные виллы с бассейном и пентхаусы без комиссий агрегаторов.', ar: 'فلل شاطئية بمسبح خاص وأجنحة فندقية بحجز مباشر فوري.' } }
     ];
     const dict = I18N[state.lang];
     document.getElementById('hub-cards').innerHTML = cards.map((c) => `
@@ -311,9 +320,10 @@ function renderNicheView() {
     .map((b) => `<span class="px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] text-stone-300 font-medium">${esc(b)}</span>`)
     .join('');
 
-  // Hero
+  // Hero (use neutral landmark-free hero for non-Dubai Stays)
   const heroImg = document.getElementById('hero-bg-img');
-  if (heroImg.getAttribute('src') !== niche.heroImage) heroImg.src = niche.heroImage;
+  const resolvedHero = (state.nicheId === 'stays' && state.marketId !== 'dubai') ? '/images/stays-marina.webp' : niche.heroImage;
+  if (heroImg.getAttribute('src') !== resolvedHero) heroImg.src = resolvedHero;
   document.getElementById('hero-eyebrow-text').textContent = `${niche.badge[state.lang]} · ${market.city[state.lang]}`;
   document.getElementById('hero-title-text').textContent = niche.heroTitle[state.lang];
   document.getElementById('hero-sub-text').textContent = niche.heroSub[state.lang];
@@ -392,7 +402,7 @@ function renderFleetGrid() {
           <div>
             <h3 class="font-editorial text-2xl font-semibold text-white">${esc(item.name)}</h3>
             <p class="text-xs text-stone-400 mt-1">${esc(item.specs[state.lang])}</p>
-            <div class="mt-2.5 text-sm font-bold accent-text">${esc(localP.text)} <span class="text-[11px] font-normal text-stone-400">${esc(niche.unitLabel[state.lang])}</span></div>
+            <div class="mt-2.5 text-sm font-bold accent-text"><bdi dir="ltr">${esc(localP.text)}</bdi> <span class="text-[11px] font-normal text-stone-400">${esc(niche.unitLabel[state.lang])}</span></div>
             ${noteBlock}
           </div>
           <div class="grid grid-cols-3 gap-1.5 pt-3 border-t border-white/10">
@@ -427,6 +437,10 @@ function renderShowroom() {
     return `<button type="button" data-sr-id="${i.id}" class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${active ? 'accent-pill-active' : 'bg-white/5 border border-white/10 text-stone-300 hover:border-white/30'}">${esc(i.name)}</button>`;
   }).join('');
 
+  // Hide car paint swatches on Stays/Villas niche
+  const finishWrap = document.getElementById('showroom-finish-wrap');
+  if (finishWrap) finishWrap.classList.toggle('hidden', state.nicheId === 'stays');
+
   // Finish swatches
   document.getElementById('showroom-swatches').innerHTML = FINISHES.map((f) => {
     const active = f.id === finish.id;
@@ -435,7 +449,7 @@ function renderShowroom() {
 
   document.getElementById('sr-title').textContent = item.name;
   document.getElementById('sr-specs').textContent = item.specs[state.lang];
-  document.getElementById('sr-price').textContent = `${localP.text} ${niche.unitLabel[state.lang]}`;
+  document.getElementById('sr-price').innerHTML = `<bdi dir="ltr">${esc(localP.text)}</bdi> <span class="text-xs font-normal text-stone-400">${esc(niche.unitLabel[state.lang])}</span>`;
 
   const glbWrap = document.getElementById('glb-upload-wrap');
   if (glbWrap) glbWrap.classList.toggle('hidden', !state.isSetupMode);
@@ -444,6 +458,9 @@ function renderShowroom() {
   const launchLbl = state.lang === 'ar'
     ? 'تشغيل العرض ثلاثي الأبعاد 360° الحقيقي'
     : (state.lang === 'ru' ? 'Запустить живой 3D обзор 360°' : 'Launch Live 360° 3D Model');
+  const loadingLbl = state.lang === 'ar'
+    ? 'جارٍ تحميل المجسم ثلاثي الأبعاد...'
+    : (state.lang === 'ru' ? 'Загрузка 3D-модели 360°...' : 'Loading 360° 3D Model...');
   const backPhotoLbl = state.lang === 'ar'
     ? 'العودة لصورة HD'
     : (state.lang === 'ru' ? 'Вернуться к фото HD' : 'Back to HD Photo');
@@ -466,7 +483,12 @@ function renderShowroom() {
   } else if (state.showroom3dActive && item.sketchfabId) {
     stage.innerHTML = `
       <div class="relative w-full h-full bg-black">
+        <div id="iframe-3d-loader" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#090b10]/95 backdrop-blur-md transition-opacity duration-500">
+          <div class="spinner-ring"></div>
+          <div class="text-xs font-medium text-stone-300">${esc(loadingLbl)}</div>
+        </div>
         <iframe
+          id="sketchfab-3d-iframe"
           title="${esc(item.name)} 3D 360 Viewer"
           src="https://sketchfab.com/models/${encodeURIComponent(item.sketchfabId)}/embed?autostart=1&autospin=0.25&ui_theme=dark&ui_infos=0&ui_watermark=0&ui_help=0&ui_settings=0&ui_vr=0"
           frameborder="0"
@@ -474,11 +496,20 @@ function renderShowroom() {
           allowfullscreen
           class="w-full h-full">
         </iframe>
-        <button type="button" id="toggle-3d-off" class="absolute top-3 end-3 z-10 px-3.5 py-1.5 rounded-full bg-black/80 hover:bg-black border border-white/20 text-white text-[11px] font-semibold backdrop-blur-md transition">
+        <button type="button" id="toggle-3d-off" class="absolute top-3 end-3 z-20 px-3.5 py-1.5 rounded-full bg-black/80 hover:bg-black border border-white/20 text-white text-[11px] font-semibold backdrop-blur-md transition">
           ${esc(backPhotoLbl)}
         </button>
       </div>
     `;
+    const loader = document.getElementById('iframe-3d-loader');
+    const iframe = document.getElementById('sketchfab-3d-iframe');
+    const hideLoader = () => {
+      if (!loader) return;
+      loader.classList.add('opacity-0', 'pointer-events-none');
+      setTimeout(() => { if (loader) loader.remove(); }, 500);
+    };
+    if (iframe) iframe.addEventListener('load', hideLoader);
+    setTimeout(hideLoader, 3500);
     const offBtn = document.getElementById('toggle-3d-off');
     if (offBtn) offBtn.addEventListener('click', () => { state.showroom3dActive = false; renderShowroom(); if (window.lucide) window.lucide.createIcons(); });
   } else {
@@ -577,6 +608,7 @@ function populateBookingSelects() {
   document.getElementById('f-extra').placeholder = extra.placeholder;
   document.getElementById('f-name').placeholder =
     state.lang === 'ar' ? 'الشيخ منصور / أحمد' : (state.lang === 'ru' ? 'Алексей / Тимур' : 'Alex Morgan');
+  document.getElementById('f-phone').placeholder = market.phonePlaceholder || '+971 50 123 4567';
 
   updatePriceCalculator();
 }
@@ -595,8 +627,8 @@ function updatePriceCalculator() {
   const depUsd = Math.round(depLocal / market.usdRate);
 
   document.getElementById('calc-vat-label').textContent = `${I18N[state.lang].calc_base} (${market.vatLabel[state.lang]})`;
-  document.getElementById('calc-total-val').textContent = `${totalLocal.toLocaleString()} ${market.currency} ($${totalUsd.toLocaleString()})`;
-  document.getElementById('calc-deposit-val').textContent = `${depLocal.toLocaleString()} ${market.currency} ($${depUsd.toLocaleString()})`;
+  document.getElementById('calc-total-val').innerHTML = `<bdi dir="ltr">${esc(totalLocal.toLocaleString())} ${esc(market.currency)} ($${esc(totalUsd.toLocaleString())})</bdi>`;
+  document.getElementById('calc-deposit-val').innerHTML = `<bdi dir="ltr">${esc(depLocal.toLocaleString())} ${esc(market.currency)} ($${esc(depUsd.toLocaleString())})</bdi>`;
 
   const noticeBox = document.getElementById('form-booked-notice');
   const noticeText = document.getElementById('form-booked-notice-text');
@@ -626,7 +658,7 @@ function openDetailsModal(id) {
   document.getElementById('det-cat').textContent = item.tag[state.lang];
   document.getElementById('det-name').textContent = item.name;
   document.getElementById('det-specs').textContent = item.specs[state.lang];
-  document.getElementById('det-price').textContent = localP.text;
+  document.getElementById('det-price').innerHTML = `<bdi dir="ltr">${esc(localP.text)}</bdi>`;
   document.getElementById('det-unit').textContent = niche.unitLabel[state.lang];
   document.getElementById('det-amenities').innerHTML = item.amenities[state.lang]
     .map((a) => `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-current accent-text shrink-0"></span><span>${esc(a)}</span></div>`)
@@ -1142,7 +1174,7 @@ function bindEvents() {
       document.getElementById('chk-merchant-name').textContent = `${state.brand} (${calc.market.country[state.lang]})`;
       document.getElementById('chk-item-name').textContent = calc.item.name;
       document.getElementById('chk-schedule-val').textContent = `${date} · ${time}`;
-      document.getElementById('chk-amount-val').textContent = `${chargeLocal.toLocaleString()} ${calc.market.currency} ($${chargeUsd.toLocaleString()})`;
+      document.getElementById('chk-amount-val').innerHTML = `<bdi dir="ltr">${esc(chargeLocal.toLocaleString())} ${esc(calc.market.currency)} ($${esc(chargeUsd.toLocaleString())})</bdi>`;
       toggleModal('checkout-modal', true);
     } else {
       document.getElementById('form-sent-details').textContent = `Ref #${refId} · ${calc.item.name} · ${date} (${time}).`;
