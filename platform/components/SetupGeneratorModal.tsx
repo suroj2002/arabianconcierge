@@ -69,10 +69,10 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
       onClick={onClose}
     >
       <div
-        className="luxury-card max-h-[92vh] w-full max-w-2xl overflow-y-auto p-6 text-left"
+        className="luxury-modal flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden text-left"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-start justify-between">
+        <div className="flex shrink-0 items-start justify-between border-b border-[var(--border)] px-6 py-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--ring)]">
               Private Agency Tool (?setup=1)
@@ -89,6 +89,8 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
             <X size={16} />
           </button>
         </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
 
         <div className="grid gap-3 text-xs sm:grid-cols-3">
           <label>
@@ -219,6 +221,7 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
             </div>
             <p className="whitespace-pre-line leading-relaxed opacity-85">{step2Message}</p>
           </div>
+        </div>
         </div>
       </div>
     </div>

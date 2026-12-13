@@ -24,7 +24,6 @@ export default function BookingModal({
   lang,
   brandName,
   operatorWhatsApp,
-  operatorId,
   paymentLinkUrl,
   market,
   niche,
@@ -133,7 +132,6 @@ export default function BookingModal({
         return
       }
 
-      // Instant verified slot lock (live pitch / sandbox / instant DB lock)
       onSlotLocked(item.id, 'locked', data.refCode)
       setResultState({
         mode: 'instant_locked',
@@ -151,35 +149,36 @@ export default function BookingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-2 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="luxury-card max-h-[92vh] w-full max-w-lg overflow-y-auto p-6 shadow-2xl"
+        className="luxury-modal flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)]">
+        {/* Fixed Header */}
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
               {brandName} · {market.city[lang]}
             </p>
-            <h3 className="font-serif-display mt-0.5 text-2xl font-semibold">{item.name}</h3>
-            <p className="mt-0.5 text-xs opacity-70">{item.specs[lang]}</p>
+            <h3 className="font-serif-display mt-0.5 truncate text-2xl font-semibold">{item.name}</h3>
+            <p className="mt-0.5 truncate text-xs opacity-70">{item.specs[lang]}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t(lang, 'close')}
-            className="rounded-full border border-[var(--border)] p-2 transition hover:border-[var(--ring)]"
+            className="shrink-0 rounded-full border border-[var(--border)] p-2 transition hover:border-[var(--ring)]"
           >
             <X size={16} />
           </button>
         </div>
 
         {resultState ? (
-          <div className="space-y-4 pt-2">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
             <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-5 text-center">
               {resultState.mode === 'payment_link_hold' ? (
                 <Clock className="mx-auto mb-2 text-amber-400" size={34} />
@@ -202,7 +201,7 @@ export default function BookingModal({
                 <bdi dir="ltr" className="text-[var(--ring)]">#{resultState.refCode}</bdi>
               </div>
 
-              <div className="mt-3 flex justify-center gap-4 text-xs opacity-85">
+              <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs opacity-85">
                 <span>
                   <bdi dir="ltr">{form.date} · {form.time}</bdi>
                 </span>
@@ -245,146 +244,158 @@ export default function BookingModal({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit}>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <label className="col-span-2">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
-                  {t(lang, 'yourName')}
-                </span>
-                <input
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder={t(lang, 'namePlaceholder')}
-                  className="w-full"
-                  autoComplete="name"
-                />
-              </label>
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* Scrollable Form Fields */}
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <label className="col-span-2">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {t(lang, 'yourName')}
+                  </span>
+                  <input
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder={t(lang, 'namePlaceholder')}
+                    className="w-full"
+                    autoComplete="name"
+                  />
+                </label>
 
-              <label className="col-span-2">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
-                  {t(lang, 'phone')}
-                </span>
-                <input
-                  required
-                  type="tel"
-                  dir="ltr"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  className="w-full text-left"
-                  autoComplete="tel"
-                  placeholder={market.phonePlaceholder}
-                />
-              </label>
+                <label className="col-span-2">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {t(lang, 'phone')}
+                  </span>
+                  <input
+                    required
+                    type="tel"
+                    dir="ltr"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    className="w-full text-left"
+                    autoComplete="tel"
+                    placeholder={market.phonePlaceholder}
+                  />
+                </label>
 
-              <label>
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
-                  {t(lang, 'date')}
-                </span>
-                <input
-                  required
-                  type="date"
-                  min={new Date().toISOString().slice(0, 10)}
-                  value={form.date}
-                  onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  className="w-full"
-                  dir="ltr"
-                />
-              </label>
+                <label>
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {t(lang, 'date')}
+                  </span>
+                  <input
+                    required
+                    type="date"
+                    min={new Date().toISOString().slice(0, 10)}
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    className="w-full"
+                    dir="ltr"
+                  />
+                </label>
 
-              <label>
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
-                  {t(lang, 'time')}
-                </span>
-                <input
-                  required
-                  type="time"
-                  value={form.time}
-                  onChange={(e) => setForm({ ...form, time: e.target.value })}
-                  className="w-full"
-                  dir="ltr"
-                />
-              </label>
+                <label>
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {t(lang, 'time')}
+                  </span>
+                  <input
+                    required
+                    type="time"
+                    value={form.time}
+                    onChange={(e) => setForm({ ...form, time: e.target.value })}
+                    className="w-full"
+                    dir="ltr"
+                  />
+                </label>
 
-              <label className="col-span-2">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
-                  {t(lang, 'packageLabel')}
-                </span>
-                <select
-                  value={form.duration}
-                  onChange={(e) => setForm({ ...form, duration: e.target.value })}
-                  className="w-full"
-                >
-                  {niche.durations.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label[lang]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <label className="col-span-2">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {t(lang, 'packageLabel')}
+                  </span>
+                  <select
+                    value={form.duration}
+                    onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                    className="w-full"
+                  >
+                    {niche.durations.map((d) => (
+                      <option key={d.value} value={d.value}>
+                        {d.label[lang]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              <label className="col-span-2">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
-                  {niche.extraField[lang].label}
-                </span>
-                <input
-                  value={form.extraInfo}
-                  onChange={(e) => setForm({ ...form, extraInfo: e.target.value })}
-                  placeholder={niche.extraField[lang].placeholder}
-                  className="w-full"
-                />
-              </label>
+                <label className="col-span-2">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {niche.extraField[lang].label}
+                  </span>
+                  <input
+                    value={form.extraInfo}
+                    onChange={(e) => setForm({ ...form, extraInfo: e.target.value })}
+                    placeholder={niche.extraField[lang].placeholder}
+                    className="w-full"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 space-y-1.5 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-3.5 text-sm">
+                <div className="flex items-center justify-between text-xs opacity-75">
+                  <span>{t(lang, 'subtotal')}</span>
+                  <bdi dir="ltr">{calc.subStr}</bdi>
+                </div>
+                <div className="flex items-center justify-between text-xs opacity-75">
+                  <span>
+                    {item.vatRate > 0
+                      ? `${t(lang, 'vatLabel')} (${Math.round(item.vatRate * 100)}%)`
+                      : t(lang, 'taxFree')}
+                  </span>
+                  <bdi dir="ltr">{calc.vatStr}</bdi>
+                </div>
+                <div className="flex items-center justify-between border-t border-[var(--border)] pt-1.5 font-semibold">
+                  <span>{t(lang, 'total')}</span>
+                  <bdi dir="ltr">
+                    {calc.totalStr}{' '}
+                    <span className="text-xs font-normal opacity-65">
+                      (~${calc.usdTotal.toLocaleString()})
+                    </span>
+                  </bdi>
+                </div>
+                <div className="flex items-center justify-between pt-0.5 text-sm font-bold text-[var(--ring)] sm:text-base">
+                  <span>{t(lang, 'deposit')}</span>
+                  <bdi dir="ltr">
+                    {calc.depositStr}{' '}
+                    <span className="text-xs font-normal opacity-75">
+                      (~${calc.usdDeposit.toLocaleString()})
+                    </span>
+                  </bdi>
+                </div>
+                <p className="pt-0.5 text-[11px] opacity-65">{t(lang, 'balanceNote')}</p>
+              </div>
             </div>
 
-            <div className="mt-4 space-y-1.5 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
-              <div className="flex items-center justify-between text-xs opacity-75">
-                <span>{t(lang, 'subtotal')}</span>
-                <bdi dir="ltr">{calc.subStr}</bdi>
-              </div>
-              <div className="flex items-center justify-between text-xs opacity-75">
-                <span>
-                  {item.vatRate > 0
-                    ? `${t(lang, 'vatLabel')} (${Math.round(item.vatRate * 100)}%)`
-                    : t(lang, 'taxFree')}
-                </span>
-                <bdi dir="ltr">{calc.vatStr}</bdi>
-              </div>
-              <div className="flex items-center justify-between border-t border-[var(--border)] pt-1.5 font-semibold">
-                <span>{t(lang, 'total')}</span>
-                <bdi dir="ltr">
-                  {calc.totalStr} <span className="text-xs font-normal opacity-65">(~${calc.usdTotal.toLocaleString()})</span>
-                </bdi>
-              </div>
-              <div className="flex items-center justify-between pt-0.5 text-base font-bold text-[var(--ring)]">
-                <span>{t(lang, 'deposit')}</span>
-                <bdi dir="ltr">
-                  {calc.depositStr} <span className="text-xs font-normal opacity-75">(~${calc.usdDeposit.toLocaleString()})</span>
-                </bdi>
-              </div>
-              <p className="pt-0.5 text-[11px] opacity-65">{t(lang, 'balanceNote')}</p>
-            </div>
+            {/* Pinned Bottom Action Bar — Always Visible on Desktop & Mobile */}
+            <div className="shrink-0 border-t border-[var(--border)] bg-[var(--card)] px-5 py-3.5">
+              {error && (
+                <p className="mb-2.5 rounded-xl border border-red-400/40 bg-red-500/10 p-2.5 text-xs leading-relaxed text-red-500">
+                  {error}
+                </p>
+              )}
 
-            {error && (
-              <p className="mt-3 rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-xs leading-relaxed text-red-400">
-                {error}
-              </p>
-            )}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-full bg-[var(--accent)] py-3.5 text-sm font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95 disabled:opacity-60"
+              >
+                {loading
+                  ? t(lang, 'processing')
+                  : paymentLinkUrl
+                  ? t(lang, 'payViaOperatorLink')
+                  : t(lang, 'payDeposit')}
+              </button>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="mt-4 w-full rounded-full bg-[var(--accent)] py-3.5 text-sm font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95 disabled:opacity-60"
-            >
-              {loading
-                ? t(lang, 'processing')
-                : paymentLinkUrl
-                ? t(lang, 'payViaOperatorLink')
-                : t(lang, 'payDeposit')}
-            </button>
-
-            <div className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] opacity-65">
-              <ShieldCheck size={13} className="shrink-0 text-[var(--ring)]" />
-              <span>{t(lang, 'antiFakeBadge')}</span>
+              <div className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] opacity-65">
+                <ShieldCheck size={13} className="shrink-0 text-[var(--ring)]" />
+                <span>{t(lang, 'antiFakeBadge')}</span>
+              </div>
             </div>
           </form>
         )}

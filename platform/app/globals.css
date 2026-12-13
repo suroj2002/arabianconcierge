@@ -63,17 +63,27 @@ body {
   line-height: 1.38 !important;
 }
 
-.luxury-card {
-  background: var(--card);
-  color: var(--card-foreground);
-  border: 1px solid var(--border);
-  border-radius: 1.5rem;
-  overflow: hidden;
-  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-}
+@layer components {
+  .luxury-card {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: 1.5rem;
+    overflow: hidden;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  }
 
-.luxury-card:hover {
-  transform: translateY(-3px);
+  .luxury-card:hover {
+    transform: translateY(-3px);
+  }
+
+  .luxury-modal {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: 1.5rem;
+    box-shadow: 0 25px 70px rgba(0, 0, 0, 0.45);
+  }
 }
 
 input,
