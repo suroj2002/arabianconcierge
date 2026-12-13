@@ -46,7 +46,7 @@ export default function LanguageSwitch({ lang }: { lang: Lang }) {
           type="button"
           onClick={() => switchLang(l)}
           className={
-            'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase transition ' +
+            'rounded-full px-2 py-1 text-[11px] font-bold uppercase transition sm:px-2.5 ' +
             (l === lang
               ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
               : 'opacity-70 hover:opacity-100')

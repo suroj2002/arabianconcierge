@@ -66,8 +66,10 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
 
     if (op) {
       resolvedOperatorId = op.id
-      resolvedNicheId = urlNiche || op.niche
-      resolvedMarketId = urlMarket || op.market
+      // Operator record is authoritative in client-link mode:
+      // a shared ?niche=/&market= in the URL must not move the client to another vertical/market.
+      resolvedNicheId = op.niche
+      resolvedMarketId = op.market
       resolvedBrand = urlBrand || op.brand_name
       resolvedWa = urlWa || op.whatsapp
       resolvedPaylink = urlPaylink || op.payment_link_url || null
@@ -137,7 +139,9 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
   const finalItems = dbCatalogItems || fallback.items
   const finalBrand = resolvedBrand || fallback.niche.defaultBrand
   const finalWa = resolvedWa || fallback.market.defaultWhatsApp
-  const isBespokeBrandView = Boolean(urlBrand || operatorSlug)
+  // Client links (brand / operator slug / operator WhatsApp) lock the page to that operator:
+  // niche & market explorer pills are hidden so end clients can't wander to another vertical.
+  const isBespokeBrandView = Boolean(urlBrand || operatorSlug || urlWa)
 
   return (
     <CatalogClient
@@ -148,6 +152,7 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
       operatorId={resolvedOperatorId}
       paymentLinkUrl={resolvedPaylink}
       isBespokeBrandView={isBespokeBrandView}
+      isDemoCatalog={!dbCatalogItems}
       showSetupInitial={showSetupInitial}
       market={fallback.market}
       niche={fallback.niche}

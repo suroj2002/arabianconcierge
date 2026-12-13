@@ -20,6 +20,8 @@ interface CatalogClientProps {
   operatorId?: string
   paymentLinkUrl?: string | null
   isBespokeBrandView: boolean
+  /** True when rendering fallback demo fleet (no DB operator items). UI must label it as demo and must not show fake ratings/claims. */
+  isDemoCatalog?: boolean
   showSetupInitial: boolean
   market: MarketConfig
   niche: NicheConfig
@@ -58,6 +60,7 @@ export default function CatalogClient({
   operatorId,
   paymentLinkUrl,
   isBespokeBrandView,
+  isDemoCatalog = false,
   showSetupInitial,
   market,
   niche,
@@ -122,9 +125,16 @@ export default function CatalogClient({
     <main className="min-h-screen pb-28 md:pb-12">
       {/* Clean Sticky Header */}
       <header className="sticky top-3 z-30 mx-3 flex items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--card)]/90 px-4 py-2.5 backdrop-blur-xl sm:mx-6">
-        <div className="min-w-0">
-          <div className="truncate font-serif-display text-sm font-bold tracking-[0.12em] sm:text-base">
-            {brandName}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate font-serif-display text-[12px] font-bold tracking-[0.04em] [unicode-bidi:plaintext] sm:text-base sm:tracking-[0.12em]">
+              {brandName}
+            </span>
+            {isDemoCatalog && (
+              <span className="hidden shrink-0 rounded-full bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300 sm:inline-flex">
+                {t(lang, 'demoBadge')}
+              </span>
+            )}
           </div>
           <div className="truncate text-[10px] font-medium uppercase tracking-wider opacity-65">
             {market.city[lang]} · {market.country[lang]}
@@ -177,7 +187,7 @@ export default function CatalogClient({
       {/* Editorial Split Hero */}
       <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-8 pt-8 sm:px-6 lg:grid-cols-2">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)] rtl:tracking-normal">
             {market.hub[niche.id][lang]} · {niche.badge[lang]}
           </p>
           <h1 className="font-serif-display mt-3 text-4xl font-semibold leading-[1.08] sm:text-5xl lg:text-[3.4rem]">
@@ -188,12 +198,15 @@ export default function CatalogClient({
           </p>
 
           <div className="mt-5 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium">
-              <bdi dir="ltr">★ 4.98</bdi> · 240+ {t(lang, 'reviews')}
-            </span>
-            <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium">
-              {t(lang, 'proofVerified')}
-            </span>
+            {isDemoCatalog ? (
+              <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 font-semibold text-amber-700 dark:text-amber-200">
+                {t(lang, 'demoBadge')}
+              </span>
+            ) : (
+              <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium">
+                {t(lang, 'proofVerified')}
+              </span>
+            )}
             <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium">
               {t(lang, 'proofInstant')}
             </span>
@@ -298,16 +311,16 @@ export default function CatalogClient({
       </section>
 
       {/* Verified Fleet & Per-Color/Unit Live Availability Grid */}
-      <section id="collection" className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)]">
+      <section id="collection" className="mx-auto max-w-6xl scroll-mt-28 px-4 pb-12 pt-4 sm:px-6">
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)] rtl:tracking-normal">
           {t(lang, 'collection')}
         </p>
         <h2 className="font-serif-display mt-1.5 text-3xl font-semibold sm:text-4xl">
           {t(lang, 'collectionTitle')}
         </h2>
 
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {items.map((item) => {
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {(items.length > 1 && flagship ? items.filter((i) => i.id !== flagship.id) : items).map((item) => {
             const openVariants = getOpenVariants(item)
             const allBooked = openVariants.length === 0
             const activeVariantId =
@@ -382,7 +395,7 @@ export default function CatalogClient({
                               className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/25"
                               style={{ backgroundColor: v.colorHex }}
                             />
-                            <span className="max-w-[96px] truncate">{v.label[lang]}</span>
+                            <span className="max-w-[140px] truncate">{v.label[lang]}</span>
                           </button>
                         )
                       })}
@@ -436,6 +449,7 @@ export default function CatalogClient({
           </div>
           <div>{t(lang, 'footerRights')}</div>
         </div>
+        {isDemoCatalog && <p className="mt-3 text-[11px] opacity-60">{t(lang, 'demoNote')}</p>}
       </footer>
 
       {/* Mobile Sticky Conversion Bar */}
