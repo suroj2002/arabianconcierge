@@ -1,0 +1,1137 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { Check, Copy, Edit3, ExternalLink, Lock, Plus, Trash2, Unlock } from 'lucide-react'
+import { getSupabaseBrowserClient, isBrowserSupabaseConfigured } from '@/lib/supabase/client'
+import { getCurrencyDivisor } from '@/lib/utils/price'
+import { getFallbackCatalog } from '@/lib/catalog-fallback'
+import { ta } from '@/lib/i18n-admin'
+import type { Lang, MarketId, NicheId, OperatorPaymentMode } from '@/lib/types/database'
+
+type AdminTab = 'bookings' | 'fleet' | 'settings'
+
+type BookingRow = {
+  id: string
+  item_id: string
+  customer_name: string
+  customer_phone: string
+  start_date: string
+  start_time: string
+  total_cents: number
+  deposit_cents: number
+  currency: string
+  payment_status: string
+  extra_info?: string | null
+  created_at: string
+  items?: { name?: string } | null
+}
+
+type FleetRow = {
+  id: string
+  name: string
+  category: string
+  base_price_cents: number
+  currency: 'AED' | 'SAR' | 'QAR' | 'OMR'
+  status: 'available' | 'booked' | 'inactive'
+  units_total: number
+  units_available: number
+  specs?: { en?: string; ru?: string; ar?: string }
+  images?: { hero?: string }
+}
+
+type OperatorSettings = {
+  brand_name: string
+  market: MarketId
+  niche: NicheId
+  whatsapp: string
+  telegram_chat_id: string
+  payment_mode: OperatorPaymentMode
+  payment_link_url: string
+  usdt_trc20_wallet: string
+}
+
+const SANDBOX_STORAGE_KEY = 'arabian_concierge_admin_sandbox_v1'
+
+function formatAdminMoney(amountCents: number, currency: string): string {
+  const divisor = getCurrencyDivisor(currency || 'AED')
+  const major = (amountCents || 0) / divisor
+  return `${major.toLocaleString('en-US', {
+    minimumFractionDigits: divisor === 1000 ? 2 : 0,
+    maximumFractionDigits: divisor === 1000 ? 2 : 0,
+  })} ${currency || 'AED'}`
+}
+
+function getInitialSandboxData(): {
+  operator: OperatorSettings
+  fleet: FleetRow[]
+  bookings: BookingRow[]
+} {
+  const fb = getFallbackCatalog('yacht', 'dubai')
+  const fleet: FleetRow[] = fb.items.map((it) => ({
+    id: it.id,
+    name: it.name,
+    category: it.category,
+    base_price_cents: it.basePriceCents,
+    currency: it.currency,
+    status: it.status,
+    units_total: 1,
+    units_available: it.unitsAvailable,
+    specs: it.specs,
+    images: { hero: it.image },
+  }))
+
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const bookings: BookingRow[] = [
+    {
+      id: 'b81f2a10-demo-0001',
+      item_id: fleet[0].id,
+      customer_name: 'Omar Al Mansoori',
+      customer_phone: '+971504412290',
+      start_date: tomorrow,
+      start_time: '17:30',
+      total_cents: 665280,
+      deposit_cents: 133056,
+      currency: 'AED',
+      payment_status: 'awaiting_verification',
+      extra_info: '14 guests · Sunset Birthday Cruise',
+      created_at: new Date().toISOString(),
+      items: { name: fleet[0].name },
+    },
+    {
+      id: 'c42d9e11-demo-0002',
+      item_id: fleet[2].id,
+      customer_name: 'Alexander Petrov',
+      customer_phone: '+971589012345',
+      start_date: tomorrow,
+      start_time: '14:00',
+      total_cents: 262500,
+      deposit_cents: 52500,
+      currency: 'AED',
+      payment_status: 'deposit_paid',
+      extra_info: '8 guests · Palm Jumeirah Tour',
+      created_at: new Date().toISOString(),
+      items: { name: fleet[2].name },
+    },
+  ]
+
+  return {
+    operator: {
+      brand_name: 'POSEIDON YACHTS DUBAI',
+      market: 'dubai',
+      niche: 'yacht',
+      whatsapp: '+971501234567',
+      telegram_chat_id: '',
+      payment_mode: 'payment_link',
+      payment_link_url: 'https://pay.ziina.com/poseidonyachts',
+      usdt_trc20_wallet: '',
+    },
+    fleet,
+    bookings,
+  }
+}
+
+export default function AdminDashboardPage() {
+  const router = useRouter()
+  const [lang, setLang] = useState<Lang>('en')
+  const [tab, setTab] = useState<AdminTab>('bookings')
+  const [sandboxMode, setSandboxMode] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState<'all' | 'awaiting' | 'locked' | 'released'>('all')
+
+  const [bookings, setBookings] = useState<BookingRow[]>([])
+  const [fleet, setFleet] = useState<FleetRow[]>([])
+  const [operator, setOperator] = useState<OperatorSettings>({
+    brand_name: 'AZURE SUPERYACHTS',
+    market: 'dubai',
+    niche: 'yacht',
+    whatsapp: '+971501234567',
+    telegram_chat_id: '',
+    payment_mode: 'payment_link',
+    payment_link_url: '',
+    usdt_trc20_wallet: '',
+  })
+
+  // Manual booking form
+  const [showManual, setShowManual] = useState(false)
+  const [manualForm, setManualForm] = useState({
+    customer_name: '',
+    customer_phone: '',
+    item_id: '',
+    start_date: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    start_time: '17:00',
+  })
+
+  // Fleet add/edit form
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [itemForm, setItemForm] = useState({
+    name: '',
+    priceMajor: '',
+    currency: 'AED' as 'AED' | 'SAR' | 'QAR' | 'OMR',
+    category: 'superyacht',
+    specs: '',
+    photoUrl: '/images/yacht-hero.webp',
+  })
+
+  const [notice, setNotice] = useState('')
+  const [copiedLink, setCopiedLink] = useState(false)
+
+  // Sync admin UI language with cookie + document dir
+  useEffect(() => {
+    const match = document.cookie.match(/(?:^|;\s*)lang=(en|ru|ar)/)
+    const initialLang = (match?.[1] as Lang) || 'en'
+    setLang(initialLang)
+    document.documentElement.lang = initialLang
+    document.documentElement.dir = initialLang === 'ar' ? 'rtl' : 'ltr'
+  }, [])
+
+  function switchAdminLang(nextLang: Lang) {
+    setLang(nextLang)
+    document.cookie = `lang=${nextLang}; path=/; max-age=31536000`
+    document.documentElement.lang = nextLang
+    document.documentElement.dir = nextLang === 'ar' ? 'rtl' : 'ltr'
+  }
+
+  function persistSandbox(nextOp: OperatorSettings, nextFleet: FleetRow[], nextBookings: BookingRow[]) {
+    try {
+      localStorage.setItem(
+        SANDBOX_STORAGE_KEY,
+        JSON.stringify({ operator: nextOp, fleet: nextFleet, bookings: nextBookings })
+      )
+    } catch {}
+  }
+
+  const loadAll = useCallback(async () => {
+    if (!isBrowserSupabaseConfigured()) {
+      setSandboxMode(true)
+      try {
+        const saved = localStorage.getItem(SANDBOX_STORAGE_KEY)
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          setOperator(parsed.operator)
+          setFleet(parsed.fleet)
+          setBookings(parsed.bookings)
+          setLoading(false)
+          return
+        }
+      } catch {}
+      const init = getInitialSandboxData()
+      setOperator(init.operator)
+      setFleet(init.fleet)
+      setBookings(init.bookings)
+      setLoading(false)
+      return
+    }
+
+    try {
+      const supabase = getSupabaseBrowserClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        router.replace('/admin/login')
+        return
+      }
+
+      const [bookingsRes, itemsRes, opRes] = await Promise.all([
+        fetch('/api/admin/bookings?page=1&pageSize=50'),
+        fetch('/api/admin/items'),
+        fetch('/api/admin/operator'),
+      ])
+      const [bJson, iJson, oJson] = await Promise.all([
+        bookingsRes.json().catch(() => null),
+        itemsRes.json().catch(() => null),
+        opRes.json().catch(() => null),
+      ])
+
+      if (bJson?.data) setBookings(bJson.data)
+      if (iJson?.data) setFleet(iJson.data.filter((x: FleetRow) => x.status !== 'inactive'))
+      if (oJson?.data) {
+        setOperator({
+          brand_name: oJson.data.brand_name || '',
+          market: (oJson.data.market as MarketId) || 'dubai',
+          niche: (oJson.data.niche as NicheId) || 'yacht',
+          whatsapp: oJson.data.whatsapp || '',
+          telegram_chat_id: oJson.data.telegram_chat_id || '',
+          payment_mode: oJson.data.payment_mode || 'payment_link',
+          payment_link_url: oJson.data.payment_link_url || '',
+          usdt_trc20_wallet: oJson.data.usdt_trc20_wallet || '',
+        })
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [router])
+
+  useEffect(() => {
+    loadAll()
+  }, [loadAll])
+
+  const flashNotice = (text: string) => {
+    setNotice(text)
+    setTimeout(() => setNotice(''), 2600)
+  }
+
+  // Booking actions
+  async function handleBookingAction(bookingId: string, action: 'confirm' | 'cancel') {
+    if (sandboxMode) {
+      const nextBookings = bookings.map((b) =>
+        b.id === bookingId
+          ? { ...b, payment_status: action === 'confirm' ? 'deposit_paid' : 'cancelled' }
+          : b
+      )
+      setBookings(nextBookings)
+      persistSandbox(operator, fleet, nextBookings)
+      flashNotice(ta(lang, 'savedOk'))
+      return
+    }
+    const res = await fetch(`/api/admin/bookings/${bookingId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    })
+    if (res.ok) {
+      flashNotice(ta(lang, 'savedOk'))
+      loadAll()
+    }
+  }
+
+  async function addManualBooking(e: React.FormEvent) {
+    e.preventDefault()
+    const targetItem = fleet.find((f) => f.id === manualForm.item_id) || fleet[0]
+    if (!targetItem) return
+
+    const newRow: BookingRow = {
+      id: `man-${Date.now().toString(36)}`,
+      item_id: targetItem.id,
+      customer_name: manualForm.customer_name,
+      customer_phone: manualForm.customer_phone,
+      start_date: manualForm.start_date,
+      start_time: manualForm.start_time,
+      total_cents: targetItem.base_price_cents * 2,
+      deposit_cents: Math.round(targetItem.base_price_cents * 2 * 0.2),
+      currency: targetItem.currency,
+      payment_status: 'deposit_paid',
+      created_at: new Date().toISOString(),
+      items: { name: targetItem.name },
+    }
+
+    if (sandboxMode) {
+      const nextBookings = [newRow, ...bookings]
+      const nextFleet = fleet.map((f) =>
+        f.id === targetItem.id ? { ...f, status: 'booked' as const, units_available: 0 } : f
+      )
+      setBookings(nextBookings)
+      setFleet(nextFleet)
+      persistSandbox(operator, nextFleet, nextBookings)
+      setShowManual(false)
+      setManualForm({ ...manualForm, customer_name: '', customer_phone: '' })
+      flashNotice(ta(lang, 'savedOk'))
+      return
+    }
+
+    // DB mode: create an availability block via /api/admin/availability
+    await fetch('/api/admin/availability', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        itemId: targetItem.id,
+        startDate: manualForm.start_date,
+        endDate: manualForm.start_date,
+        startTime: manualForm.start_time,
+        reason: 'booked',
+        notes: `${manualForm.customer_name} (${manualForm.customer_phone})`,
+      }),
+    })
+    setShowManual(false)
+    flashNotice(ta(lang, 'savedOk'))
+    loadAll()
+  }
+
+  // Fleet CRUD actions
+  async function saveFleetItem(e: React.FormEvent) {
+    e.preventDefault()
+    const rate = Number(itemForm.priceMajor.replace(',', '.'))
+    if (!rate || rate <= 0) return
+
+    const divisor = getCurrencyDivisor(itemForm.currency)
+    const cents = Math.round(rate * divisor)
+    const vatRate = itemForm.currency === 'SAR' ? 0.15 : itemForm.currency === 'QAR' ? 0 : 0.05
+    const specsObj = { en: itemForm.specs || itemForm.name, ru: itemForm.specs || itemForm.name, ar: itemForm.specs || itemForm.name }
+
+    if (sandboxMode) {
+      let nextFleet: FleetRow[]
+      if (editingId) {
+        nextFleet = fleet.map((f) =>
+          f.id === editingId
+            ? {
+                ...f,
+                name: itemForm.name,
+                category: itemForm.category,
+                base_price_cents: cents,
+                currency: itemForm.currency,
+                specs: specsObj,
+                images: { hero: itemForm.photoUrl || '/images/yacht-hero.webp' },
+              }
+            : f
+        )
+      } else {
+        const added: FleetRow = {
+          id: `item-${Date.now().toString(36)}`,
+          name: itemForm.name,
+          category: itemForm.category,
+          base_price_cents: cents,
+          currency: itemForm.currency,
+          status: 'available',
+          units_total: 1,
+          units_available: 1,
+          specs: specsObj,
+          images: { hero: itemForm.photoUrl || '/images/yacht-hero.webp' },
+        }
+        nextFleet = [added, ...fleet]
+      }
+      setFleet(nextFleet)
+      persistSandbox(operator, nextFleet, bookings)
+      setEditingId(null)
+      setItemForm({ name: '', priceMajor: '', currency: itemForm.currency, category: itemForm.category, specs: '', photoUrl: '/images/yacht-hero.webp' })
+      flashNotice(ta(lang, 'savedOk'))
+      return
+    }
+
+    if (editingId) {
+      await fetch(`/api/admin/items/${editingId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: itemForm.name,
+          category: itemForm.category,
+          base_price_cents: cents,
+          currency: itemForm.currency,
+          specs: specsObj,
+          images: { hero: itemForm.photoUrl, gallery: [], thumb: itemForm.photoUrl },
+        }),
+      })
+    } else {
+      await fetch('/api/admin/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: itemForm.name,
+          category: itemForm.category,
+          tag: { en: 'Verified Direct', ru: 'Прямой оператор', ar: 'مشغّل مباشر' },
+          specs: specsObj,
+          amenities: { en: [], ru: [], ar: [] },
+          images: { hero: itemForm.photoUrl, gallery: [], thumb: itemForm.photoUrl },
+          basePriceCents: cents,
+          currency: itemForm.currency,
+          vatRate,
+          unitsTotal: 1,
+          unitsAvailable: 1,
+        }),
+      })
+    }
+    setEditingId(null)
+    setItemForm({ name: '', priceMajor: '', currency: itemForm.currency, category: itemForm.category, specs: '', photoUrl: '/images/yacht-hero.webp' })
+    flashNotice(ta(lang, 'savedOk'))
+    loadAll()
+  }
+
+  async function toggleFleetStatus(item: FleetRow) {
+    const nextStatus: 'available' | 'booked' = item.status === 'available' ? 'booked' : 'available'
+    if (sandboxMode) {
+      const nextFleet = fleet.map((f) =>
+        f.id === item.id
+          ? { ...f, status: nextStatus, units_available: nextStatus === 'available' ? 1 : 0 }
+          : f
+      )
+      setFleet(nextFleet)
+      persistSandbox(operator, nextFleet, bookings)
+      return
+    }
+    await fetch(`/api/admin/items/${item.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus }),
+    })
+    loadAll()
+  }
+
+  async function deleteFleetItem(itemId: string) {
+    if (sandboxMode) {
+      const nextFleet = fleet.filter((f) => f.id !== itemId)
+      setFleet(nextFleet)
+      persistSandbox(operator, nextFleet, bookings)
+      flashNotice(ta(lang, 'savedOk'))
+      return
+    }
+    await fetch(`/api/admin/items/${itemId}`, { method: 'DELETE' })
+    flashNotice(ta(lang, 'savedOk'))
+    loadAll()
+  }
+
+  async function saveSettings(e: React.FormEvent) {
+    e.preventDefault()
+    if (sandboxMode) {
+      persistSandbox(operator, fleet, bookings)
+      flashNotice(ta(lang, 'savedOk'))
+      return
+    }
+    const res = await fetch('/api/admin/operator', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(operator),
+    })
+    if (res.ok) flashNotice(ta(lang, 'savedOk'))
+  }
+
+  async function signOut() {
+    if (!sandboxMode) {
+      const supabase = getSupabaseBrowserClient()
+      await supabase.auth.signOut()
+    }
+    router.push('/admin/login')
+  }
+
+  const liveBrandedUrl = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://arabianconcierge.com'
+    const params = new URLSearchParams()
+    params.set('market', operator.market)
+    if (operator.brand_name.trim()) params.set('brand', operator.brand_name.trim())
+    const digits = operator.whatsapp.replace(/\D/g, '')
+    if (digits) params.set('wa', digits)
+    params.set('lang', lang)
+    if (operator.payment_link_url.trim()) params.set('paylink', operator.payment_link_url.trim())
+    return `${origin}/${operator.niche}?${params.toString()}`
+  }, [operator, lang])
+
+  const filteredBookings = useMemo(() => {
+    if (filter === 'awaiting') {
+      return bookings.filter((b) => ['awaiting_verification', 'pending'].includes(b.payment_status))
+    }
+    if (filter === 'locked') {
+      return bookings.filter((b) => ['deposit_paid', 'full_paid'].includes(b.payment_status))
+    }
+    if (filter === 'released') {
+      return bookings.filter((b) => ['cancelled', 'refunded'].includes(b.payment_status))
+    }
+    return bookings
+  }, [bookings, filter])
+
+  const counts = {
+    totalItems: fleet.length,
+    availItems: fleet.filter((f) => f.status === 'available').length,
+    awaiting: bookings.filter((b) => ['awaiting_verification', 'pending'].includes(b.payment_status)).length,
+    locked: bookings.filter((b) => ['deposit_paid', 'full_paid'].includes(b.payment_status)).length,
+  }
+
+  if (loading) return <main className="p-8 text-sm opacity-70">…</main>
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-6">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-5">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)]">
+            {ta(lang, 'eyebrow')}
+          </p>
+          <h1 className="font-serif-display mt-0.5 text-3xl font-semibold sm:text-4xl">
+            {operator.brand_name || 'Operator Desk'}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--card)] p-0.5">
+            {(['en', 'ru', 'ar'] as Lang[]).map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => switchAdminLang(l)}
+                className={
+                  'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ' +
+                  (l === lang
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                    : 'opacity-70 hover:opacity-100')
+                }
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <Link
+            href={liveBrandedUrl}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)]"
+          >
+            <span>{ta(lang, 'liveFront')}</span>
+            <ExternalLink size={13} />
+          </Link>
+          {!sandboxMode && (
+            <button
+              type="button"
+              onClick={signOut}
+              className="rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold"
+            >
+              {ta(lang, 'signOut')}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {sandboxMode && (
+        <div className="mt-4 rounded-2xl border border-[var(--ring)]/40 bg-[var(--muted)] px-4 py-3 text-xs leading-relaxed">
+          {ta(lang, 'sandboxBanner')}
+        </div>
+      )}
+
+      {notice && (
+        <div className="mt-4 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-500">
+          ✅ {notice}
+        </div>
+      )}
+
+      {/* 4 Clean KPI Cards */}
+      <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          [ta(lang, 'statTotalItems'), counts.totalItems],
+          [ta(lang, 'statAvailable'), counts.availItems],
+          [ta(lang, 'statAwaiting'), counts.awaiting],
+          [ta(lang, 'statLocked'), counts.locked],
+        ].map(([label, val]) => (
+          <div key={label as string} className="luxury-card p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider opacity-65">{label}</p>
+            <p className="mt-1 text-2xl font-bold">{val}</p>
+          </div>
+        ))}
+      </section>
+
+      {/* Clean 3-Tab Navigation */}
+      <nav className="mt-6 flex flex-wrap gap-2">
+        {(
+          [
+            ['bookings', `${ta(lang, 'tabBookings')} (${bookings.length})`],
+            ['fleet', `${ta(lang, 'tabFleet')} (${fleet.length})`],
+            ['settings', ta(lang, 'tabSettings')],
+          ] as Array<[AdminTab, string]>
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={
+              'rounded-full px-5 py-2.5 text-xs font-bold transition ' +
+              (tab === id
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                : 'border border-[var(--border)] bg-[var(--card)] opacity-80 hover:opacity-100')
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {/* TAB 1: BOOKINGS & 1-CLICK SMS VERIFY */}
+      {tab === 'bookings' && (
+        <section className="mt-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {(
+                [
+                  ['all', ta(lang, 'filterAll')],
+                  ['awaiting', ta(lang, 'filterAwaiting')],
+                  ['locked', ta(lang, 'filterLocked')],
+                  ['released', ta(lang, 'filterReleased')],
+                ] as Array<[typeof filter, string]>
+              ).map(([fKey, label]) => (
+                <button
+                  key={fKey}
+                  type="button"
+                  onClick={() => setFilter(fKey)}
+                  className={
+                    'rounded-full border px-3 py-1.5 font-semibold ' +
+                    (filter === fKey
+                      ? 'border-[var(--ring)] bg-[var(--muted)] text-[var(--ring)]'
+                      : 'border-[var(--border)] bg-[var(--card)] opacity-75')
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowManual((s) => !s)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ring)] px-4 py-2 text-xs font-bold text-[var(--ring)]"
+            >
+              <Plus size={14} />
+              <span>{ta(lang, 'addManualBtn')}</span>
+            </button>
+          </div>
+
+          {showManual && (
+            <form onSubmit={addManualBooking} className="luxury-card grid gap-3 p-4 text-xs sm:grid-cols-3">
+              <p className="font-bold sm:col-span-3">{ta(lang, 'manualTitle')}</p>
+              <input
+                required
+                placeholder={ta(lang, 'clientName')}
+                value={manualForm.customer_name}
+                onChange={(e) => setManualForm({ ...manualForm, customer_name: e.target.value })}
+              />
+              <input
+                required
+                dir="ltr"
+                placeholder={ta(lang, 'clientPhone')}
+                value={manualForm.customer_phone}
+                onChange={(e) => setManualForm({ ...manualForm, customer_phone: e.target.value })}
+              />
+              <select
+                value={manualForm.item_id || fleet[0]?.id || ''}
+                onChange={(e) => setManualForm({ ...manualForm, item_id: e.target.value })}
+              >
+                {fleet.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="date"
+                dir="ltr"
+                value={manualForm.start_date}
+                onChange={(e) => setManualForm({ ...manualForm, start_date: e.target.value })}
+              />
+              <input
+                type="time"
+                dir="ltr"
+                value={manualForm.start_time}
+                onChange={(e) => setManualForm({ ...manualForm, start_time: e.target.value })}
+              />
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="flex-1 rounded-full bg-[var(--accent)] px-4 py-2 font-bold text-[var(--accent-foreground)]"
+                >
+                  {ta(lang, 'saveLock')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowManual(false)}
+                  className="rounded-full border border-[var(--border)] px-3 py-2"
+                >
+                  {ta(lang, 'cancel')}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {filteredBookings.length === 0 ? (
+            <p className="py-8 text-center text-sm opacity-65">{ta(lang, 'noBookings')}</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredBookings.map((b) => {
+                const digits = (b.customer_phone || '').replace(/\D/g, '')
+                const ref = b.id.slice(0, 8).toUpperCase()
+                const canVerify = ['pending', 'awaiting_verification'].includes(b.payment_status)
+                const canRelease = !['cancelled', 'refunded'].includes(b.payment_status)
+                const statusKey = `status_${b.payment_status}` as keyof typeof import('@/lib/i18n-admin').ADMIN_UI.en
+                const statusLabel = ta(lang, statusKey) || b.payment_status
+
+                return (
+                  <article
+                    key={b.id}
+                    className="luxury-card flex flex-wrap items-center justify-between gap-4 p-4"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold">{b.items?.name || 'Item'}</span>
+                        <span className="rounded-full border border-[var(--border)] px-2 py-0.5 font-mono text-[11px]">
+                          <bdi dir="ltr">#{ref}</bdi>
+                        </span>
+                        <span
+                          className={
+                            'rounded-full px-2.5 py-0.5 text-[10px] font-bold ' +
+                            (b.payment_status === 'deposit_paid' || b.payment_status === 'full_paid'
+                              ? 'bg-emerald-500/15 text-emerald-500'
+                              : b.payment_status === 'cancelled'
+                              ? 'bg-rose-500/15 text-rose-400'
+                              : 'bg-amber-500/15 text-amber-400')
+                          }
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm opacity-85">
+                        {b.customer_name} · <bdi dir="ltr">{b.customer_phone}</bdi>
+                      </p>
+                      <p className="text-xs opacity-70">
+                        <bdi dir="ltr">
+                          {b.start_date} · {b.start_time}
+                        </bdi>
+                        {b.extra_info ? ` · ${b.extra_info}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="text-end text-xs">
+                        <p className="text-sm font-bold text-[var(--ring)]">
+                          {ta(lang, 'deposit20')}:{' '}
+                          <bdi dir="ltr">{formatAdminMoney(b.deposit_cents, b.currency)}</bdi>
+                        </p>
+                        <p className="opacity-70">
+                          {ta(lang, 'total')}:{' '}
+                          <bdi dir="ltr">{formatAdminMoney(b.total_cents, b.currency)}</bdi>
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+                        {digits && (
+                          <a
+                            href={`https://wa.me/${digits}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-full bg-[#25D366] px-3 py-2 text-[#052110]"
+                          >
+                            {ta(lang, 'waClient')}
+                          </a>
+                        )}
+                        {canVerify && (
+                          <button
+                            type="button"
+                            onClick={() => handleBookingAction(b.id, 'confirm')}
+                            className="rounded-full bg-[var(--accent)] px-3.5 py-2 text-[var(--accent-foreground)]"
+                          >
+                            ✅ {ta(lang, 'verifyLock')}
+                          </button>
+                        )}
+                        {canRelease && (
+                          <button
+                            type="button"
+                            onClick={() => handleBookingAction(b.id, 'cancel')}
+                            className="rounded-full border border-rose-500/40 px-3 py-2 text-rose-400"
+                          >
+                            {ta(lang, 'releaseSlot')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 2: FLEET, PRICES & AVAILABILITY CRUD */}
+      {tab === 'fleet' && (
+        <section className="mt-6 space-y-6">
+          <form onSubmit={saveFleetItem} className="luxury-card grid gap-3 p-5 text-xs md:grid-cols-3">
+            <h2 className="font-serif-display text-2xl font-semibold md:col-span-3">
+              {editingId ? ta(lang, 'editFleetTitle') : ta(lang, 'addFleetTitle')}
+            </h2>
+
+            <label>
+              <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'itemName')}</span>
+              <input
+                required
+                value={itemForm.name}
+                onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
+                className="w-full"
+                placeholder="Majesty 85ft Superyacht"
+              />
+            </label>
+
+            <label>
+              <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'baseRate')}</span>
+              <input
+                required
+                inputMode="decimal"
+                dir="ltr"
+                value={itemForm.priceMajor}
+                onChange={(e) => setItemForm({ ...itemForm, priceMajor: e.target.value })}
+                className="w-full text-left"
+                placeholder="1760"
+              />
+            </label>
+
+            <label>
+              <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'currency')}</span>
+              <select
+                value={itemForm.currency}
+                onChange={(e) => setItemForm({ ...itemForm, currency: e.target.value as any })}
+                className="w-full"
+              >
+                <option value="AED">AED (UAE · 5%)</option>
+                <option value="SAR">SAR (KSA · 15%)</option>
+                <option value="QAR">QAR (Qatar · 0%)</option>
+                <option value="OMR">OMR (Oman · 3-dec · 5%)</option>
+              </select>
+            </label>
+
+            <label className="md:col-span-2">
+              <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'specs')}</span>
+              <input
+                value={itemForm.specs}
+                onChange={(e) => setItemForm({ ...itemForm, specs: e.target.value })}
+                className="w-full"
+                placeholder="85 ft · 4 cabins · jacuzzi · captain & crew"
+              />
+            </label>
+
+            <label>
+              <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'photoUrl')}</span>
+              <input
+                dir="ltr"
+                value={itemForm.photoUrl}
+                onChange={(e) => setItemForm({ ...itemForm, photoUrl: e.target.value })}
+                className="w-full text-left"
+                placeholder="/images/yacht-hero.webp"
+              />
+            </label>
+
+            <div className="flex gap-2 md:col-span-3">
+              <button
+                type="submit"
+                className="rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)]"
+              >
+                {editingId ? ta(lang, 'saveChangesBtn') : ta(lang, 'addItemBtn')}
+              </button>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(null)
+                    setItemForm({ name: '', priceMajor: '', currency: 'AED', category: 'superyacht', specs: '', photoUrl: '/images/yacht-hero.webp' })
+                  }}
+                  className="rounded-full border border-[var(--border)] px-4 py-2.5 text-xs font-bold"
+                >
+                  {ta(lang, 'cancel')}
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fleet.map((item) => {
+              const divisor = getCurrencyDivisor(item.currency)
+              const specText = item.specs?.[lang] || item.specs?.en || ''
+              return (
+                <article key={item.id} className="luxury-card flex flex-col justify-between overflow-hidden">
+                  <div>
+                    <img
+                      src={item.images?.hero || '/images/yacht-hero.webp'}
+                      alt={item.name}
+                      className="h-40 w-full object-cover"
+                    />
+                    <div className="p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={
+                            'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ' +
+                            (item.status === 'available'
+                              ? 'bg-emerald-500/15 text-emerald-500'
+                              : 'bg-amber-500/15 text-amber-400')
+                          }
+                        >
+                          {item.status === 'available'
+                            ? ta(lang, 'statusAvailable')
+                            : ta(lang, 'statusBooked')}
+                        </span>
+                        <span className="font-bold">
+                          <bdi dir="ltr">{formatAdminMoney(item.base_price_cents, item.currency)}</bdi>
+                        </span>
+                      </div>
+                      <h3 className="font-serif-display mt-2 text-xl font-semibold">{item.name}</h3>
+                      <p className="mt-1 text-xs opacity-70">{specText}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 border-t border-[var(--border)] p-3 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => toggleFleetStatus(item)}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-[var(--border)] py-2 hover:border-[var(--ring)]"
+                    >
+                      {item.status === 'available' ? <Lock size={12} /> : <Unlock size={12} />}
+                      <span>
+                        {item.status === 'available'
+                          ? ta(lang, 'lockSlotBtn')
+                          : ta(lang, 'unlockSlotBtn')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(item.id)
+                        setItemForm({
+                          name: item.name,
+                          priceMajor: String(item.base_price_cents / divisor),
+                          currency: item.currency,
+                          category: item.category,
+                          specs: specText,
+                          photoUrl: item.images?.hero || '/images/yacht-hero.webp',
+                        })
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-2"
+                    >
+                      <Edit3 size={12} />
+                      <span>{ta(lang, 'editBtn')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteFleetItem(item.id)}
+                      className="inline-flex items-center rounded-full border border-rose-500/40 px-2.5 py-2 text-rose-400"
+                      aria-label={ta(lang, 'deleteBtn')}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* TAB 3: BRAND, MARKET & DIRECT PAYMENT SHIELD */}
+      {tab === 'settings' && (
+        <section className="mt-6 space-y-5">
+          <form onSubmit={saveSettings} className="luxury-card p-6">
+            <h2 className="font-serif-display text-2xl font-semibold">{ta(lang, 'settingsTitle')}</h2>
+            <p className="mt-1 text-xs opacity-70">{ta(lang, 'settingsSub')}</p>
+
+            <div className="mt-5 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'brandName')}</span>
+                <input
+                  value={operator.brand_name}
+                  onChange={(e) => setOperator({ ...operator, brand_name: e.target.value })}
+                  className="w-full"
+                />
+              </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'market')}</span>
+                <select
+                  value={operator.market}
+                  onChange={(e) => setOperator({ ...operator, market: e.target.value as MarketId })}
+                  className="w-full"
+                >
+                  <option value="dubai">Dubai (UAE · AED · 5%)</option>
+                  <option value="riyadh">Riyadh (KSA · SAR · 15%)</option>
+                  <option value="jeddah">Jeddah (KSA · SAR · 15%)</option>
+                  <option value="doha">Doha (Qatar · QAR · 0%)</option>
+                  <option value="muscat">Muscat (Oman · OMR · 5%)</option>
+                </select>
+              </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'niche')}</span>
+                <select
+                  value={operator.niche}
+                  onChange={(e) => setOperator({ ...operator, niche: e.target.value as NicheId })}
+                  className="w-full"
+                >
+                  <option value="yacht">Yachts (/yacht)</option>
+                  <option value="chauffeur">Chauffeur VIP (/chauffeur)</option>
+                  <option value="rental">Supercars (/rental)</option>
+                  <option value="stays">Villas & Stays (/stays)</option>
+                </select>
+              </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'whatsapp')}</span>
+                <input
+                  dir="ltr"
+                  value={operator.whatsapp}
+                  onChange={(e) => setOperator({ ...operator, whatsapp: e.target.value })}
+                  className="w-full text-left"
+                />
+              </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'telegramId')}</span>
+                <input
+                  dir="ltr"
+                  value={operator.telegram_chat_id}
+                  onChange={(e) => setOperator({ ...operator, telegram_chat_id: e.target.value })}
+                  placeholder="e.g. 123456789"
+                  className="w-full text-left"
+                />
+              </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'paymentMode')}</span>
+                <select
+                  value={operator.payment_mode}
+                  onChange={(e) =>
+                    setOperator({ ...operator, payment_mode: e.target.value as OperatorPaymentMode })
+                  }
+                  className="w-full"
+                >
+                  <option value="payment_link">{ta(lang, 'modeLink')}</option>
+                  <option value="ziina">{ta(lang, 'modeZiina')}</option>
+                  <option value="stripe">{ta(lang, 'modeStripe')}</option>
+                  <option value="sandbox">{ta(lang, 'modeSandbox')}</option>
+                </select>
+              </label>
+
+              <label className="sm:col-span-2">
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'paymentLink')}</span>
+                <input
+                  dir="ltr"
+                  value={operator.payment_link_url}
+                  onChange={(e) => setOperator({ ...operator, payment_link_url: e.target.value })}
+                  placeholder="https://pay.ziina.com/yourbrand"
+                  className="w-full text-left"
+                />
+              </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'usdtWallet')}</span>
+                <input
+                  dir="ltr"
+                  value={operator.usdt_trc20_wallet}
+                  onChange={(e) => setOperator({ ...operator, usdt_trc20_wallet: e.target.value })}
+                  placeholder="T..."
+                  className="w-full text-left"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="submit"
+                className="rounded-full bg-[var(--accent)] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)]"
+              >
+                {ta(lang, 'saveSettings')}
+              </button>
+            </div>
+          </form>
+
+          {/* Operator's Branded Live Link Box */}
+          <div className="luxury-card p-5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[var(--ring)]">{ta(lang, 'yourLiveLink')}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(liveBrandedUrl)
+                  setCopiedLink(true)
+                  setTimeout(() => setCopiedLink(false), 1800)
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3.5 py-1.5 font-bold text-[var(--accent-foreground)]"
+              >
+                {copiedLink ? <Check size={12} /> : <Copy size={12} />}
+                <span>{copiedLink ? ta(lang, 'copied') : ta(lang, 'copyLink')}</span>
+              </button>
+            </div>
+            <p className="mt-2 break-all font-mono text-[11px] opacity-80" dir="ltr">
+              {liveBrandedUrl}
+            </p>
+          </div>
+        </section>
+      )}
+    </main>
+  )
+}

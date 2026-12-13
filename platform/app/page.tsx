@@ -1,0 +1,149 @@
+import { cookies } from 'next/headers'
+import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
+import { getFallbackCatalog, type CatalogItemView } from '@/lib/catalog-fallback'
+import { getCurrencyDivisor } from '@/lib/utils/price'
+import type { Lang } from '@/lib/i18n-ui'
+import CatalogClient from '@/components/CatalogClient'
+
+export const dynamic = 'force-dynamic'
+
+interface HomePageProps {
+  searchParams?: Record<string, string | string[] | undefined>
+}
+
+function pickParam(val: string | string[] | undefined): string | null {
+  if (typeof val === 'string' && val.trim()) return val.trim()
+  if (Array.isArray(val) && val[0]?.trim()) return val[0].trim()
+  return null
+}
+
+export default async function HomePage({ searchParams = {} }: HomePageProps) {
+  const cookieStore = cookies()
+
+  const urlLang = pickParam(searchParams.lang)
+  const cookieLang = cookieStore.get('lang')?.value
+  const lang: Lang =
+    urlLang === 'ru' || urlLang === 'ar' || urlLang === 'en'
+      ? urlLang
+      : cookieLang === 'ru' || cookieLang === 'ar'
+      ? cookieLang
+      : 'en'
+
+  const urlTheme = pickParam(searchParams.theme)
+  const cookieTheme = cookieStore.get('theme')?.value
+  const theme: 'light' | 'dark' =
+    urlTheme === 'dark' || urlTheme === 'light'
+      ? urlTheme
+      : cookieTheme === 'dark'
+      ? 'dark'
+      : 'light'
+
+  const operatorSlug = pickParam(searchParams.operator)
+  const urlNiche = pickParam(searchParams.niche)
+  const urlMarket = pickParam(searchParams.market)
+  const urlBrand = pickParam(searchParams.brand)
+  const urlWa = pickParam(searchParams.wa)
+  const urlPaylink = pickParam(searchParams.paylink)
+  const showSetupInitial = pickParam(searchParams.setup) === '1'
+
+  let resolvedNicheId = urlNiche
+  let resolvedMarketId = urlMarket
+  let resolvedBrand = urlBrand
+  let resolvedWa = urlWa
+  let resolvedOperatorId: string | undefined = undefined
+  let resolvedPaylink: string | null = urlPaylink
+  let dbCatalogItems: CatalogItemView[] | null = null
+
+  // Load real operator & items from Supabase when ?operator=<slug> is present and DB is configured
+  if (operatorSlug && isServiceSupabaseConfigured()) {
+    const supabase = createServiceClient()
+    const { data: op } = await supabase
+      .from('operators')
+      .select('*')
+      .eq('brand_slug', operatorSlug)
+      .eq('is_active', true)
+      .single()
+
+    if (op) {
+      resolvedOperatorId = op.id
+      resolvedNicheId = urlNiche || op.niche
+      resolvedMarketId = urlMarket || op.market
+      resolvedBrand = urlBrand || op.brand_name
+      resolvedWa = urlWa || op.whatsapp
+      resolvedPaylink = urlPaylink || op.payment_link_url || null
+
+      const fbRef = getFallbackCatalog(resolvedNicheId, resolvedMarketId)
+      const { data: rows } = await supabase
+        .from('items')
+        .select('*')
+        .eq('operator_id', op.id)
+        .in('status', ['available', 'booked'])
+        .order('sort_order')
+
+      if (rows && rows.length > 0) {
+        dbCatalogItems = rows.map((row: any, idx: number) => {
+          const divisor = getCurrencyDivisor(row.currency || fbRef.market.currency)
+          const major = row.base_price_cents / divisor
+          return {
+            id: row.id,
+            name: row.name,
+            category: row.category || 'luxury',
+            image: row.images?.hero || fbRef.items[idx % fbRef.items.length]?.image || '/images/yacht-hero.webp',
+            baseUsd: Math.round(major / fbRef.market.usdRate),
+            basePriceCents: row.base_price_cents,
+            currency: (row.currency || fbRef.market.currency) as CatalogItemView['currency'],
+            vatRate: Number(row.vat_rate ?? fbRef.market.vatRate),
+            capacityLabel: {
+              en: row.tag?.en || 'VIP Fleet',
+              ru: row.tag?.ru || row.tag?.en || 'VIP Флот',
+              ar: row.tag?.ar || row.tag?.en || 'أسطول VIP',
+            },
+            tag: {
+              en: row.tag?.en || 'Verified Direct',
+              ru: row.tag?.ru || row.tag?.en || 'Прямой оператор',
+              ar: row.tag?.ar || row.tag?.en || 'مشغّل مباشر',
+            },
+            specs: {
+              en: row.specs?.en || '',
+              ru: row.specs?.ru || row.specs?.en || '',
+              ar: row.specs?.ar || row.specs?.en || '',
+            },
+            amenities: {
+              en: row.amenities?.en || [],
+              ru: row.amenities?.ru || row.amenities?.en || [],
+              ar: row.amenities?.ar || row.amenities?.en || [],
+            },
+            status: row.status === 'available' && (row.units_available ?? 1) > 0 ? 'available' : 'booked',
+            unitsAvailable: Number(row.units_available ?? 0),
+            nextFreeLabel: row.next_free_time
+              ? { en: row.next_free_time, ru: row.next_free_time, ar: row.next_free_time }
+              : undefined,
+            sketchfabId: row.sketchfab_id || undefined,
+          }
+        })
+      }
+    }
+  }
+
+  const fallback = getFallbackCatalog(resolvedNicheId, resolvedMarketId)
+  const finalItems = dbCatalogItems || fallback.items
+  const finalBrand = resolvedBrand || fallback.niche.defaultBrand
+  const finalWa = resolvedWa || fallback.market.defaultWhatsApp
+  const isBespokeBrandView = Boolean(urlBrand || operatorSlug)
+
+  return (
+    <CatalogClient
+      lang={lang}
+      theme={theme}
+      brandName={finalBrand}
+      operatorWhatsApp={finalWa}
+      operatorId={resolvedOperatorId}
+      paymentLinkUrl={resolvedPaylink}
+      isBespokeBrandView={isBespokeBrandView}
+      showSetupInitial={showSetupInitial}
+      market={fallback.market}
+      niche={fallback.niche}
+      items={finalItems}
+    />
+  )
+}

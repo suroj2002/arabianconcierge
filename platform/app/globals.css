@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='light'] {
+  --background: #faf6ef;
+  --foreground: #17150f;
+  --card: #fffdf8;
+  --card-foreground: #17150f;
+  --muted: #efe9dc;
+  --muted-foreground: #6b6457;
+  --accent: #17150f;
+  --accent-foreground: #faf6ef;
+  --border: #e5dccb;
+  --input: #dfd5c3;
+  --ring: #9e7e43;
+}
+
+[data-theme='dark'] {
+  --background: #07080a;
+  --foreground: #f4efe4;
+  --card: #101216;
+  --card-foreground: #f4efe4;
+  --muted: #171a20;
+  --muted-foreground: #a7a08f;
+  --accent: #d8b978;
+  --accent-foreground: #111111;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: #d8b978;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  transition: background-color 0.22s ease, color 0.22s ease;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+/* Arabic RTL typography fixes: clean letter joining + generous diacritic line-height */
+[dir='rtl'] body,
+[dir='rtl'] .font-serif-display {
+  font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+}
+
+[dir='rtl'] * {
+  letter-spacing: 0 !important;
+}
+
+[dir='rtl'] h1,
+[dir='rtl'] h2,
+[dir='rtl'] h3 {
+  line-height: 1.38 !important;
+}
+
+.luxury-card {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  overflow: hidden;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.luxury-card:hover {
+  transform: translateY(-3px);
+}
+
+input,
+select,
+textarea {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input);
+  border-radius: 0.75rem;
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+  padding-inline-start: 0.85rem;
+  padding-inline-end: 0.85rem;
+  outline: none;
+}
+
+select {
+  padding-inline-end: 2.25rem;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent);
+}
