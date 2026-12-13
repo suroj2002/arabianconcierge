@@ -190,6 +190,11 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
           user_agent: ctx.userAgent || null,
           referer: ctx.referer || null,
           ip: ctx.ip || null,
+          lang,
+          // Client-provided context (informational; payment proof still comes only from webhook/bank SMS)
+          variant_label: input.variantLabel || null,
+          payment_reference: input.paymentReference || null,
+          ai_chat_summary: input.aiChatSummary ? input.aiChatSummary.slice(0, 1500) : null,
         },
       })
       .select()
@@ -223,6 +228,9 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
           depositCents: priceCalc.depositCents,
           currency,
           extraInfo: input.extraInfo,
+          variantLabel: input.variantLabel || null,
+          paymentReference: input.paymentReference || null,
+          aiChatSummary: input.aiChatSummary || null,
         },
       })
 
@@ -352,6 +360,9 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
           depositCents: priceCalc.depositCents,
           currency,
           extraInfo: input.extraInfo,
+          variantLabel: input.variantLabel || null,
+          paymentReference: input.paymentReference || null,
+          aiChatSummary: input.aiChatSummary || null,
         },
       })
 
@@ -411,6 +422,9 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
         depositCents: priceCalc.depositCents,
         currency,
         extraInfo: input.extraInfo,
+        variantLabel: input.variantLabel || null,
+        paymentReference: input.paymentReference || null,
+        aiChatSummary: input.aiChatSummary || null,
       },
     })
 

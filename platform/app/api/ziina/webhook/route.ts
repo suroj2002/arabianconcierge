@@ -75,6 +75,9 @@ export async function POST(request: NextRequest) {
           currency: booking.currency,
           paymentType: 'deposit',
           extraInfo: booking.extra_info,
+          variantLabel: (booking.metadata as any)?.variant_label || null,
+          paymentReference: (booking.metadata as any)?.payment_reference || null,
+          aiChatSummary: (booking.metadata as any)?.ai_chat_summary || null,
         },
       })
     }

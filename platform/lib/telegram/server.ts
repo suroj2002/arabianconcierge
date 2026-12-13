@@ -11,6 +11,7 @@ export interface BookingNotificationData {
     | 'booking_cancelled'
     | 'payment_received'
     | 'abandoned_lead'
+    | 'receipt_submitted'
   operatorId: string
   operatorBrand: string
   operatorWhatsApp: string
@@ -33,7 +34,11 @@ export interface BookingNotificationData {
     extraInfo?: string | null
     variantLabel?: string | null
     paymentReference?: string | null
+    receiptFileName?: string | null
     aiChatSummary?: string | null
+    /** Pre-formatted amounts (used by stateless receipt endpoint where no DB booking exists) */
+    depositFormatted?: string | null
+    totalFormatted?: string | null
   }
 }
 
@@ -53,9 +58,18 @@ function escapeHtml(str: string): string {
 
 export async function sendTelegramNotification(data: BookingNotificationData): Promise<boolean> {
   const botToken = process.env.TELEGRAM_BOT_TOKEN
-  const chatId = data.operatorTelegramChatId || process.env.TELEGRAM_CHAT_ID
 
-  if (!botToken || !chatId || botToken.includes('ABCdef') || chatId.includes('1234567890')) {
+  // Notify BOTH the operator AND the platform owner (TELEGRAM_CHAT_ID) simultaneously.
+  // Previously only one recipient was used, so the owner missed leads whenever the operator had a chat configured.
+  const chatIds = Array.from(
+    new Set(
+      [data.operatorTelegramChatId, process.env.TELEGRAM_CHAT_ID].filter(
+        (id): id is string => Boolean(id) && !String(id).includes('1234567890')
+      )
+    )
+  )
+
+  if (!botToken || botToken.includes('ABCdef') || chatIds.length === 0) {
     return false
   }
 
@@ -81,11 +95,13 @@ export async function sendTelegramNotification(data: BookingNotificationData): P
         `✅ <b>VERIFIED DEPOSIT PAID — SLOT LOCKED</b>`,
         ``,
         `🏢 <b>Brand:</b> ${escapeHtml(operatorBrand)}`,
-        `🚘 <b>Item:</b> ${escapeHtml(booking.itemName)}`,
+        `🚘 <b>Item:</b> ${escapeHtml(booking.itemName)}${booking.variantLabel ? ` (${escapeHtml(booking.variantLabel)})` : ''}`,
         `👤 <b>Client:</b> ${escapeHtml(booking.customerName)}`,
         `📱 <b>Client Phone:</b> <code>${escapeHtml(booking.customerPhone)}</code>`,
         `📅 <b>Schedule:</b> ${escapeHtml(booking.startDate)} · ${escapeHtml(booking.startTime)}`,
         booking.extraInfo ? `📝 <b>Details:</b> ${escapeHtml(booking.extraInfo)}` : '',
+        booking.paymentReference ? `🧾 <b>Payment Ref:</b> <code>${escapeHtml(booking.paymentReference)}</code>` : '',
+        booking.aiChatSummary ? `🤖 <b>AI Chat History:</b>\n${escapeHtml(booking.aiChatSummary.slice(0, 900))}` : '',
         `💳 <b>Paid Now:</b> <b>${escapeHtml(depText)}</b> (Total: ${escapeHtml(totalText)})`,
         `🆔 <b>Ref:</b> <code>#${escapeHtml(refCode)}</code>`,
       ].filter(Boolean).join('\n')
@@ -127,12 +143,38 @@ export async function sendTelegramNotification(data: BookingNotificationData): P
         `🏢 <b>Brand:</b> ${escapeHtml(operatorBrand)}`,
         `🚘 <b>Item:</b> ${escapeHtml(booking.itemName)}`,
         `👤 <b>Client:</b> ${escapeHtml(booking.customerName)} (<code>${escapeHtml(booking.customerPhone)}</code>)`,
+        booking.variantLabel ? `🚘 <b>Variant:</b> ${escapeHtml(booking.variantLabel)}` : '',
         `📅 <b>Requested:</b> ${escapeHtml(booking.startDate)} · ${escapeHtml(booking.startTime)}`,
         booking.extraInfo ? `📝 <b>Notes:</b> ${escapeHtml(booking.extraInfo)}` : '',
+        booking.aiChatSummary ? `🤖 <b>AI Chat History:</b>\n${escapeHtml(booking.aiChatSummary.slice(0, 900))}` : '',
         `💰 <b>Quote:</b> ${escapeHtml(totalText)} (20% Lock: ${escapeHtml(depText)})`,
       ].filter(Boolean).join('\n')
 
       inlineKeyboard = [[{ text: '💬 Close Deal on Client WhatsApp', url: clientFollowUpWa }]]
+      break
+    }
+
+    case 'receipt_submitted': {
+      const depShown = booking.depositFormatted || depText
+      const totalShown = booking.totalFormatted || totalText
+      html = [
+        `🧾 <b>RECEIPT SUBMITTED BY CLIENT (UNVERIFIED)</b>`,
+        ``,
+        `🏢 <b>Brand:</b> ${escapeHtml(operatorBrand)}`,
+        `👤 <b>Client:</b> ${escapeHtml(booking.customerName)} (<code>${escapeHtml(booking.customerPhone)}</code>)`,
+        `🚘 <b>Item:</b> ${escapeHtml(booking.itemName)}${booking.variantLabel ? ` (${escapeHtml(booking.variantLabel)})` : ''}`,
+        `📅 <b>Schedule:</b> ${escapeHtml(booking.startDate)} · ${escapeHtml(booking.startTime)}`,
+        `💵 <b>Expected Deposit:</b> <b>${escapeHtml(depShown)}</b> (Total: ${escapeHtml(totalShown)})`,
+        booking.paymentReference ? `🧾 <b>Receipt / Tx Ref:</b> <code>${escapeHtml(booking.paymentReference)}</code>` : '',
+        booking.receiptFileName ? `📎 <b>File:</b> ${escapeHtml(booking.receiptFileName)}` : '',
+        booking.extraInfo ? `📝 <b>Details:</b> ${escapeHtml(booking.extraInfo)}` : '',
+        booking.aiChatSummary ? `🤖 <b>AI Chat History:</b>\n${escapeHtml(booking.aiChatSummary.slice(0, 900))}` : '',
+        `🆔 <b>Ref:</b> <code>#${escapeHtml(refCode)}</code>`,
+        ``,
+        `⚠️ <b>ANTI-FAKE:</b> A screenshot is NOT proof. Verify <b>${escapeHtml(depShown)}</b> actually arrived in your bank/Ziina before locking the slot.`,
+      ].filter(Boolean).join('\n')
+
+      inlineKeyboard.push([{ text: '💬 Message Client on WhatsApp', url: clientFollowUpWa }])
       break
     }
 
@@ -156,7 +198,6 @@ export async function sendTelegramNotification(data: BookingNotificationData): P
 
   try {
     const payload: Record<string, unknown> = {
-      chat_id: chatId,
       text: html,
       parse_mode: 'HTML',
       disable_web_page_preview: true,
@@ -165,18 +206,25 @@ export async function sendTelegramNotification(data: BookingNotificationData): P
       payload.reply_markup = { inline_keyboard: inlineKeyboard }
     }
 
-    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-
-    if (!res.ok) {
-      const err = await res.text().catch(() => '')
-      console.error('Telegram API error:', err)
-      return false
+    let anySuccess = false
+    for (const chatId of chatIds) {
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, chat_id: chatId }),
+        })
+        if (res.ok) {
+          anySuccess = true
+        } else {
+          const err = await res.text().catch(() => '')
+          console.error(`Telegram API error (chat ${chatId}):`, err)
+        }
+      } catch (err) {
+        console.error(`Telegram send failed (chat ${chatId}):`, err)
+      }
     }
-    return true
+    return anySuccess
   } catch (err) {
     console.error('Telegram notification failed:', err)
     return false

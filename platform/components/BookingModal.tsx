@@ -70,6 +70,7 @@ export default function BookingModal({
   // Step 2: 15-min Hold + Official Payment Link + Receipt / Transaction ID + WhatsApp Export
   const [paymentStep, setPaymentStep] = useState<{
     refCode: string
+    bookingId?: string
     depositFormatted: string
     totalFormatted: string
     paymentLinkUrl: string
@@ -226,6 +227,7 @@ export default function BookingModal({
       setSecondsLeft(15 * 60)
       setPaymentStep({
         refCode: data.refCode,
+        bookingId: data.bookingId,
         depositFormatted: data.priceCalculation?.deposit || calc.depositStr,
         totalFormatted: data.priceCalculation?.total || calc.totalStr,
         paymentLinkUrl:
@@ -244,6 +246,34 @@ export default function BookingModal({
     if (!paymentStep) return
     setSubmittedConfirmation(true)
     onSlotLocked(item.id, selectedVariantId, 'locked', paymentStep.refCode)
+
+    // Server-side delivery (Step-1 already alerted Telegram at hold creation):
+    // also notify operator + platform owner NOW with receipt ref + AI chat history,
+    // so the lead survives even if the client closes WhatsApp without sending.
+    void fetch('/api/public/booking/receipt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        refCode: paymentStep.refCode,
+        brandName,
+        operatorWhatsApp,
+        itemName: item.name,
+        variantLabel: selectedVariant?.label[lang] || selectedVariant?.label.en,
+        customerName: form.name,
+        customerPhone: form.phone,
+        startDate: form.date,
+        startTime: form.time,
+        depositFormatted: paymentStep.depositFormatted,
+        totalFormatted: paymentStep.totalFormatted,
+        currency: item.currency,
+        paymentReference: receiptRef.trim() || undefined,
+        receiptFileName: receiptFileName || undefined,
+        extraInfo: form.extraInfo || undefined,
+        aiChatSummary: aiSummaryText || undefined,
+      }),
+    }).catch(() => {})
+
     window.open(finalWhatsappUrl, '_blank', 'noopener,noreferrer')
   }
 
