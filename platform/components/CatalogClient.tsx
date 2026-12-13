@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-fallback'
 import type { MarketId, NicheId } from '@/lib/types/database'
@@ -8,7 +8,7 @@ import { getCurrencyDivisor } from '@/lib/utils/price'
 import { t, type Lang } from '@/lib/i18n-ui'
 import LanguageSwitch from './LanguageSwitch'
 import ThemeToggle from './ThemeToggle'
-import BookingModal from './BookingModal'
+import BookingModal, { type ChatHistoryEntry } from './BookingModal'
 import AiConciergeWidget from './AiConciergeWidget'
 import SetupGeneratorModal from './SetupGeneratorModal'
 
@@ -63,26 +63,59 @@ export default function CatalogClient({
   niche,
   items,
 }: CatalogClientProps) {
-  const [selectedItem, setSelectedItem] = useState<CatalogItemView | null>(null)
+  const [selectedBooking, setSelectedBooking] = useState<{
+    item: CatalogItemView
+    variantId?: string
+  } | null>(null)
   const [showSetup, setShowSetup] = useState(showSetupInitial)
-  const [slotStates, setSlotStates] = useState<
+
+  // Track locks per itemId:variantId so locking Black still keeps Red & Yellow open!
+  const [lockedVariantKeys, setLockedVariantKeys] = useState<
     Record<string, { state: 'locked' | 'hold'; refCode: string }>
   >({})
+
+  // Track which color/unit chip is highlighted on each card
+  const [cardVariantChoice, setCardVariantChoice] = useState<Record<string, string>>({})
+
+  // Shared AI Concierge chat history so it attaches automatically to WhatsApp + Telegram on booking!
+  const [aiMessages, setAiMessages] = useState<ChatHistoryEntry[]>([
+    { role: 'assistant', text: t(lang, 'aiGreeting') },
+  ])
+
+  useEffect(() => {
+    setAiMessages([{ role: 'assistant', text: t(lang, 'aiGreeting') }])
+  }, [lang, niche.id, market.id])
 
   const waDigits = operatorWhatsApp.replace(/\D/g, '') || market.defaultWhatsApp
   const waHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(
     `${t(lang, 'waHelloPrefix')} ${brandName}! ${t(lang, 'waHelloSuffix')} ${market.city[lang]}.`
   )}`
 
-  const flagship = items.find((i) => i.status === 'available' && !slotStates[i.id]) || items[0]
+  const getOpenVariants = (item: CatalogItemView) =>
+    item.variants.filter(
+      (v) => v.status === 'available' && !lockedVariantKeys[`${item.id}:${v.id}`]
+    )
+
+  const flagship = items.find((i) => getOpenVariants(i).length > 0) || items[0]
 
   const lockedItemIds = [
-    ...items.filter((i) => i.status !== 'available').map((i) => i.id),
-    ...Object.keys(slotStates),
+    ...items.flatMap((it) =>
+      it.variants
+        .filter((v) => v.status !== 'available' || Boolean(lockedVariantKeys[`${it.id}:${v.id}`]))
+        .map((v) => `${it.id}:${v.id}`)
+    ),
   ]
 
-  function handleSlotLocked(itemId: string, state: 'locked' | 'hold', refCode: string) {
-    setSlotStates((prev) => ({ ...prev, [itemId]: { state, refCode } }))
+  function handleSlotLocked(
+    itemId: string,
+    variantId: string,
+    state: 'locked' | 'hold',
+    refCode: string
+  ) {
+    setLockedVariantKeys((prev) => ({
+      ...prev,
+      [`${itemId}:${variantId}`]: { state, refCode },
+    }))
   }
 
   return (
@@ -103,7 +136,7 @@ export default function CatalogClient({
         </div>
       </header>
 
-      {/* Subtle Vertical & City Explorer ONLY on unbranded root portal (hidden on client-branded links!) */}
+      {/* Subtle Vertical & City Explorer ONLY on unbranded root portal */}
       {!isBespokeBrandView && (
         <div className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -168,7 +201,7 @@ export default function CatalogClient({
 
           {flagship && (
             <div className="luxury-card mt-6">
-              {/* Mobile-only flagship photo sits cleanly at the TOP of the first card */}
+              {/* Mobile-only flagship photo at TOP of the first card */}
               <div className="relative lg:hidden">
                 <img
                   src={flagship.image || '/images/yacht-hero.webp'}
@@ -176,11 +209,9 @@ export default function CatalogClient({
                   className="h-56 w-full object-cover"
                 />
                 <span className="absolute end-3 top-3 rounded-full bg-emerald-950/90 px-3 py-1 text-[11px] font-bold text-emerald-300">
-                  {slotStates[flagship.id]?.state === 'hold'
-                    ? t(lang, 'holdActive')
-                    : slotStates[flagship.id] || flagship.status !== 'available'
-                    ? t(lang, 'reservedSlot')
-                    : t(lang, 'availableNow')}
+                  {getOpenVariants(flagship).length > 0
+                    ? `${getOpenVariants(flagship).length}/${flagship.variants.length} · ${t(lang, 'availableNow')}`
+                    : t(lang, 'reservedSlot')}
                 </span>
               </div>
 
@@ -205,7 +236,7 @@ export default function CatalogClient({
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   <button
                     type="button"
-                    onClick={() => setSelectedItem(flagship)}
+                    onClick={() => setSelectedBooking({ item: flagship })}
                     className="rounded-full bg-[var(--accent)] px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
                   >
                     {t(lang, 'bookThis')}
@@ -266,7 +297,7 @@ export default function CatalogClient({
         </div>
       </section>
 
-      {/* Verified Fleet & Live Availability Grid */}
+      {/* Verified Fleet & Per-Color/Unit Live Availability Grid */}
       <section id="collection" className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)]">
           {t(lang, 'collection')}
@@ -277,9 +308,13 @@ export default function CatalogClient({
 
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {items.map((item) => {
-            const localLock = slotStates[item.id]
-            const isPreBooked = item.status !== 'available'
-            const isLocked = Boolean(localLock) || isPreBooked
+            const openVariants = getOpenVariants(item)
+            const allBooked = openVariants.length === 0
+            const activeVariantId =
+              cardVariantChoice[item.id] &&
+              openVariants.some((v) => v.id === cardVariantChoice[item.id])
+                ? cardVariantChoice[item.id]
+                : openVariants[0]?.id
 
             return (
               <article key={item.id} className="luxury-card group flex flex-col justify-between">
@@ -291,22 +326,16 @@ export default function CatalogClient({
                       className="h-48 w-full object-cover transition duration-500 group-hover:scale-105"
                       loading="lazy"
                     />
-                    {localLock?.state === 'hold' ? (
-                      <span className="absolute end-3 top-3 rounded-full bg-amber-950/90 px-3 py-1 text-[11px] font-bold text-amber-300">
-                        {t(lang, 'holdActive')} · <bdi dir="ltr">#{localLock.refCode}</bdi>
-                      </span>
-                    ) : isLocked ? (
+                    {allBooked ? (
                       <span className="absolute end-3 top-3 rounded-full bg-neutral-900/90 px-3 py-1 text-[11px] font-bold text-amber-200">
                         {t(lang, 'reservedSlot')}
-                        {localLock ? (
-                          <>
-                            {' '}· <bdi dir="ltr">#{localLock.refCode}</bdi>
-                          </>
-                        ) : null}
                       </span>
                     ) : (
                       <span className="absolute end-3 top-3 rounded-full bg-emerald-950/90 px-3 py-1 text-[11px] font-bold text-emerald-300">
-                        {t(lang, 'availableNow')}
+                        <bdi dir="ltr">
+                          {openVariants.length}/{item.variants.length}
+                        </bdi>{' '}
+                        · {t(lang, 'availableNow')}
                       </span>
                     )}
                   </div>
@@ -320,6 +349,44 @@ export default function CatalogClient({
                     </h3>
                     <p className="mt-1 text-xs opacity-75">{item.capacityLabel[lang]}</p>
                     <p className="mt-1.5 text-xs leading-relaxed opacity-70">{item.specs[lang]}</p>
+
+                    {/* Per-Color / Per-Unit Live Availability Chips */}
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {item.variants.map((v) => {
+                        const lockInfo = lockedVariantKeys[`${item.id}:${v.id}`]
+                        const open = v.status === 'available' && !lockInfo
+                        const isSelected = activeVariantId === v.id
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            disabled={!open}
+                            onClick={() =>
+                              setCardVariantChoice((prev) => ({ ...prev, [item.id]: v.id }))
+                            }
+                            title={
+                              open
+                                ? `${v.label[lang]} — ${t(lang, 'availableShort')}`
+                                : `${v.label[lang]} — ${t(lang, 'bookedShort')}`
+                            }
+                            className={
+                              'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ' +
+                              (!open
+                                ? 'cursor-not-allowed border-[var(--border)] opacity-45 line-through'
+                                : isSelected
+                                ? 'border-[var(--ring)] bg-[var(--muted)] text-[var(--foreground)]'
+                                : 'border-[var(--border)] opacity-80 hover:border-[var(--ring)]')
+                            }
+                          >
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/25"
+                              style={{ backgroundColor: v.colorHex }}
+                            />
+                            <span className="max-w-[96px] truncate">{v.label[lang]}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -333,7 +400,7 @@ export default function CatalogClient({
                     </p>
                   </div>
 
-                  {isLocked ? (
+                  {allBooked ? (
                     <div className="mt-3 rounded-full border border-[var(--border)] bg-[var(--muted)] py-2.5 text-center text-xs font-semibold opacity-75">
                       {item.nextFreeLabel?.[lang]
                         ? `${t(lang, 'nextFree')} ${item.nextFreeLabel[lang]}`
@@ -342,7 +409,9 @@ export default function CatalogClient({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setSelectedItem(item)}
+                      onClick={() =>
+                        setSelectedBooking({ item, variantId: activeVariantId })
+                      }
                       className="mt-3 w-full rounded-full bg-[var(--accent)] py-3 text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
                     >
                       {t(lang, 'book')}
@@ -355,11 +424,12 @@ export default function CatalogClient({
         </div>
       </section>
 
-      {/* Clean RTL-safe Footer with ample clearance for floating AI Concierge button */}
+      {/* Clean RTL-safe Footer */}
       <footer className="mx-auto max-w-6xl border-t border-[var(--border)] px-4 pb-8 pt-6 text-xs opacity-70 sm:px-6 md:pe-44">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="font-semibold">{brandName}</span> · {market.city[lang]}, {market.country[lang]} ·{' '}
+            <span className="font-semibold">{brandName}</span> · {market.city[lang]},{' '}
+            {market.country[lang]} ·{' '}
             <a href={`tel:+${waDigits}`} className="underline">
               <bdi dir="ltr">+{waDigits}</bdi>
             </a>
@@ -386,7 +456,7 @@ export default function CatalogClient({
         </a>
         <button
           type="button"
-          onClick={() => flagship && setSelectedItem(flagship)}
+          onClick={() => flagship && setSelectedBooking({ item: flagship })}
           className="truncate rounded-full bg-[var(--accent)] px-2.5 py-2.5 text-center text-[11px] font-bold uppercase text-[var(--accent-foreground)]"
         >
           {t(lang, 'book')}
@@ -401,12 +471,16 @@ export default function CatalogClient({
         brandName={brandName}
         operatorId={operatorId}
         lockedItemIds={lockedItemIds}
+        messages={aiMessages}
+        onMessagesChange={setAiMessages}
       />
 
-      {/* 30-Second 20% Deposit Booking Modal */}
-      {selectedItem && (
+      {/* 2-Step Booking + 15-Min Hold + Payment Link + Receipt Upload + WhatsApp+AI Export Modal */}
+      {selectedBooking && (
         <BookingModal
-          item={selectedItem}
+          item={selectedBooking.item}
+          initialVariantId={selectedBooking.variantId}
+          lockedVariantKeys={lockedVariantKeys}
           lang={lang}
           brandName={brandName}
           operatorWhatsApp={waDigits}
@@ -414,7 +488,8 @@ export default function CatalogClient({
           paymentLinkUrl={paymentLinkUrl}
           market={market}
           niche={niche}
-          onClose={() => setSelectedItem(null)}
+          aiChatHistory={aiMessages}
+          onClose={() => setSelectedBooking(null)}
           onSlotLocked={handleSlotLocked}
         />
       )}

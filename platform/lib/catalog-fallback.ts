@@ -20,6 +20,13 @@ export interface MarketConfig {
   payBadges: string[]
 }
 
+export interface ItemVariant {
+  id: string
+  label: Record<Lang, string>
+  colorHex: string
+  status: 'available' | 'booked'
+}
+
 export interface CatalogItemView {
   id: string
   name: string
@@ -37,6 +44,7 @@ export interface CatalogItemView {
   unitsAvailable: number
   nextFreeLabel?: Record<Lang, string>
   sketchfabId?: string
+  variants: ItemVariant[]
 }
 
 export interface NicheConfig {
@@ -637,6 +645,81 @@ const RAW_ITEMS_BY_NICHE: Record<NicheId, RawItemSeed[]> = {
   ],
 }
 
+const ITEM_VARIANTS_MAP: Record<string, ItemVariant[]> = {
+  // Yachts (Hull / Deck Editions)
+  'yacht-majesty-85': [
+    { id: 'pearl-white', colorHex: '#f5f5f0', status: 'available', label: { en: 'Pearl White #1', ru: 'Жемчужно-белая #1', ar: 'أبيض لؤلؤي #1' } },
+    { id: 'champagne-gold', colorHex: '#d4b475', status: 'booked', label: { en: 'Champagne Gold #2', ru: 'Шампань #2', ar: 'ذهبي شامبين #2' } },
+  ],
+  'yacht-sunseeker-100': [
+    { id: 'midnight-navy', colorHex: '#172554', status: 'booked', label: { en: 'Midnight Navy', ru: 'Тёмно-синяя', ar: 'أزرق ليلي' } },
+    { id: 'classic-white', colorHex: '#f8fafc', status: 'available', label: { en: 'Classic White', ru: 'Классическая белая', ar: 'أبيض كلاسيكي' } },
+  ],
+  'yacht-azimut-68': [
+    { id: 'italian-white', colorHex: '#f4f4f0', status: 'available', label: { en: 'Italian White', ru: 'Итальянская белая', ar: 'أبيض إيطالي' } },
+    { id: 'silver-hull', colorHex: '#94a3b8', status: 'available', label: { en: 'Silver Metallic', ru: 'Серебристый металлик', ar: 'فضي ميتاليك' } },
+  ],
+  'yacht-riva-56': [
+    { id: 'mahogany-classic', colorHex: '#7c2d12', status: 'booked', label: { en: 'Mahogany Classic', ru: 'Красное дерево', ar: 'ماهوجني كلاسيكي' } },
+    { id: 'shark-grey', colorHex: '#64748b', status: 'available', label: { en: 'Shark Grey', ru: 'Серый Shark Grey', ar: 'رمادي ميتاليك' } },
+  ],
+  // Chauffeur (Car Colors & Fleet Units)
+  'chauf-maybach-s680': [
+    { id: 'obsidian-black-1', colorHex: '#111111', status: 'booked', label: { en: 'Obsidian Black #1', ru: 'Чёрный обсидиан #1', ar: 'أسود أوبسيديان #1' } },
+    { id: 'obsidian-black-2', colorHex: '#262626', status: 'available', label: { en: 'Obsidian Black #2', ru: 'Чёрный обсидиан #2', ar: 'أسود أوبسيديان #2' } },
+    { id: 'two-tone-silver', colorHex: '#cbd5e1', status: 'available', label: { en: 'Two-Tone Silver', ru: 'Двухцветный серебро', ar: 'فضي ملكي بلونين' } },
+  ],
+  'chauf-cullinan-vip': [
+    { id: 'diamond-black', colorHex: '#0f172a', status: 'available', label: { en: 'Diamond Black', ru: 'Чёрный бриллиант', ar: 'أسود ماسي' } },
+    { id: 'midnight-sapphire', colorHex: '#1e3a8a', status: 'available', label: { en: 'Midnight Sapphire', ru: 'Тёмный сапфир', ar: 'أزرق ياقوتي' } },
+  ],
+  'chauf-vclass-jet': [
+    { id: 'black-vip-1', colorHex: '#171717', status: 'available', label: { en: 'Black VIP #1', ru: 'Чёрный VIP #1', ar: 'أسود VIP #1' } },
+    { id: 'black-vip-2', colorHex: '#333333', status: 'available', label: { en: 'Black VIP #2', ru: 'Чёрный VIP #2', ar: 'أسود VIP #2' } },
+    { id: 'pearl-white-vip', colorHex: '#f1f5f9', status: 'booked', label: { en: 'Pearl White', ru: 'Белый жемчуг', ar: 'أبيض لؤلؤي' } },
+  ],
+  'chauf-bmw-i7': [
+    { id: 'black-sapphire', colorHex: '#18181b', status: 'available', label: { en: 'Black Sapphire', ru: 'Чёрный сапфир', ar: 'أسود سافير' } },
+    { id: 'oxide-grey', colorHex: '#71717a', status: 'available', label: { en: 'Oxide Grey', ru: 'Серый оксид', ar: 'رمادي معدني' } },
+  ],
+  // Supercars (Multi-color Fleet — Black Booked, Red/Yellow Available!)
+  'rent-huracan-evo': [
+    { id: 'nero-black', colorHex: '#111111', status: 'booked', label: { en: 'Nero Black', ru: 'Чёрный', ar: 'أسود' } },
+    { id: 'rosso-red', colorHex: '#dc2626', status: 'available', label: { en: 'Rosso Red', ru: 'Красный', ar: 'أحمر' } },
+    { id: 'giallo-yellow', colorHex: '#eab308', status: 'available', label: { en: 'Giallo Yellow', ru: 'Жёлтый', ar: 'أصفر' } },
+  ],
+  'rent-ferrari-f8': [
+    { id: 'rosso-corsa', colorHex: '#b91c1c', status: 'available', label: { en: 'Rosso Corsa Red', ru: 'Красный Rosso', ar: 'أحمر فيراري' } },
+    { id: 'nero-daytona', colorHex: '#18181b', status: 'booked', label: { en: 'Nero Black', ru: 'Чёрный', ar: 'أسود دايتونا' } },
+    { id: 'bianco-white', colorHex: '#f8fafc', status: 'available', label: { en: 'Bianco White', ru: 'Белый', ar: 'أبيض لؤلؤي' } },
+  ],
+  'rent-cullinan-black': [
+    { id: 'obsidian-black', colorHex: '#0a0a0a', status: 'available', label: { en: 'Obsidian Black', ru: 'Чёрный обсидиан', ar: 'أسود أوبسيديان' } },
+    { id: 'arctic-white', colorHex: '#f1f5f9', status: 'available', label: { en: 'Arctic White', ru: 'Арктический белый', ar: 'أبيض قطبي' } },
+  ],
+  'rent-huracan-coupe': [
+    { id: 'verde-green', colorHex: '#16a34a', status: 'booked', label: { en: 'Verde Green', ru: 'Зелёный', ar: 'أخضر رياضي' } },
+    { id: 'grigio-grey', colorHex: '#52525b', status: 'available', label: { en: 'Matte Grey', ru: 'Матовый серый', ar: 'رمادي مطفي' } },
+  ],
+  // Villas & Stays (Wings / Residences)
+  'stay-beachfront-villa': [
+    { id: 'villa-sunset', colorHex: '#d97706', status: 'available', label: { en: 'Villa A · Sunset', ru: 'Вилла A · Закат', ar: 'فيلا A · الغروب' } },
+    { id: 'villa-lagoon', colorHex: '#0284c7', status: 'booked', label: { en: 'Villa B · Lagoon', ru: 'Вилла B · Лагуна', ar: 'فيلا B · البحيرة' } },
+  ],
+  'stay-sky-penthouse': [
+    { id: 'penthouse-72a', colorHex: '#c9a96e', status: 'available', label: { en: 'Floor 72A', ru: 'Этаж 72A', ar: 'طابق 72A' } },
+    { id: 'penthouse-74b', colorHex: '#334155', status: 'available', label: { en: 'Floor 74B', ru: 'Этаж 74B', ar: 'طابق 74B' } },
+  ],
+  'stay-waterfront-suite': [
+    { id: 'suite-1801', colorHex: '#0d9488', status: 'available', label: { en: 'Suite 1801', ru: 'Люкс 1801', ar: 'جناح 1801' } },
+    { id: 'suite-2104', colorHex: '#475569', status: 'booked', label: { en: 'Suite 2104', ru: 'Люкс 2104', ar: 'جناح 2104' } },
+  ],
+  'stay-desert-sanctuary': [
+    { id: 'pavilion-east', colorHex: '#b45309', status: 'available', label: { en: 'East Dunes', ru: 'Восточный павильон', ar: 'الجناح الشرقي' } },
+    { id: 'pavilion-west', colorHex: '#78350f', status: 'available', label: { en: 'West Oasis', ru: 'Западный оазис', ar: 'واحة الغرب' } },
+  ],
+}
+
 export function convertUsdToMarketMinorUnits(
   usdAmount: number,
   marketId: MarketId
@@ -673,24 +756,36 @@ export function getFallbackCatalog(
   const niche = NICHES_CONFIG[nicheId]
   const seeds = RAW_ITEMS_BY_NICHE[nicheId]
 
-  const items: CatalogItemView[] = seeds.map((seed) => ({
-    id: seed.id,
-    name: seed.name,
-    category: seed.category,
-    image: marketId === 'doha' && seed.dohaImage ? seed.dohaImage : seed.image,
-    baseUsd: seed.baseUsd,
-    basePriceCents: convertUsdToMarketMinorUnits(seed.baseUsd, marketId),
-    currency: market.currency,
-    vatRate: market.vatRate,
-    capacityLabel: seed.capacityLabel,
-    tag: seed.tag,
-    specs: seed.specs,
-    amenities: seed.amenities,
-    status: seed.status,
-    unitsAvailable: seed.unitsAvailable,
-    nextFreeLabel: seed.nextFreeLabel,
-    sketchfabId: seed.sketchfabId,
-  }))
+  const items: CatalogItemView[] = seeds.map((seed) => {
+    const variants: ItemVariant[] = ITEM_VARIANTS_MAP[seed.id] || [
+      {
+        id: 'standard',
+        colorHex: '#18181b',
+        status: seed.status,
+        label: { en: 'Standard Edition', ru: 'Стандарт', ar: 'الإصدار الأساسي' },
+      },
+    ]
+    const openCount = variants.filter((v) => v.status === 'available').length
+    return {
+      id: seed.id,
+      name: seed.name,
+      category: seed.category,
+      image: marketId === 'doha' && seed.dohaImage ? seed.dohaImage : seed.image,
+      baseUsd: seed.baseUsd,
+      basePriceCents: convertUsdToMarketMinorUnits(seed.baseUsd, marketId),
+      currency: market.currency,
+      vatRate: market.vatRate,
+      capacityLabel: seed.capacityLabel,
+      tag: seed.tag,
+      specs: seed.specs,
+      amenities: seed.amenities,
+      status: openCount > 0 ? 'available' : 'booked',
+      unitsAvailable: openCount,
+      nextFreeLabel: seed.nextFreeLabel,
+      sketchfabId: seed.sketchfabId,
+      variants,
+    }
+  })
 
   return { market, niche, items }
 }

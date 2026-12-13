@@ -1,13 +1,20 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { CheckCircle2, Clock, ExternalLink, ShieldCheck, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { CheckCircle2, Clock, ExternalLink, FileCheck2, ShieldCheck, Upload, X } from 'lucide-react'
 import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-fallback'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { t, type Lang } from '@/lib/i18n-ui'
 
+export interface ChatHistoryEntry {
+  role: 'assistant' | 'user'
+  text: string
+}
+
 interface BookingModalProps {
   item: CatalogItemView
+  initialVariantId?: string
+  lockedVariantKeys: Record<string, { state: 'locked' | 'hold'; refCode: string }>
   lang: Lang
   brandName: string
   operatorWhatsApp: string
@@ -15,22 +22,40 @@ interface BookingModalProps {
   paymentLinkUrl?: string | null
   market: MarketConfig
   niche: NicheConfig
+  aiChatHistory: ChatHistoryEntry[]
   onClose: () => void
-  onSlotLocked: (itemId: string, state: 'locked' | 'hold', refCode: string) => void
+  onSlotLocked: (itemId: string, variantId: string, state: 'locked' | 'hold', refCode: string) => void
 }
 
 export default function BookingModal({
   item,
+  initialVariantId,
+  lockedVariantKeys,
   lang,
   brandName,
   operatorWhatsApp,
   paymentLinkUrl,
   market,
   niche,
+  aiChatHistory,
   onClose,
   onSlotLocked,
 }: BookingModalProps) {
   const tomorrow = useMemo(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10), [])
+
+  const isVariantOpen = (vId: string) => {
+    const v = item.variants.find((x) => x.id === vId)
+    if (!v || v.status !== 'available') return false
+    return !lockedVariantKeys[`${item.id}:${vId}`]
+  }
+
+  const firstOpenVariant =
+    (initialVariantId && isVariantOpen(initialVariantId) ? initialVariantId : null) ||
+    item.variants.find((v) => isVariantOpen(v.id))?.id ||
+    item.variants[0]?.id ||
+    'standard'
+
+  const [selectedVariantId, setSelectedVariantId] = useState(firstOpenVariant)
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -41,14 +66,38 @@ export default function BookingModal({
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [resultState, setResultState] = useState<{
-    mode: 'instant_locked' | 'payment_link_hold'
+
+  // Step 2: 15-min Hold + Official Payment Link + Receipt / Transaction ID + WhatsApp Export
+  const [paymentStep, setPaymentStep] = useState<{
     refCode: string
     depositFormatted: string
     totalFormatted: string
-    whatsappUrl?: string | null
-    paymentLinkUrl?: string | null
+    paymentLinkUrl: string
   } | null>(null)
+  const [secondsLeft, setSecondsLeft] = useState(15 * 60)
+  const [receiptRef, setReceiptRef] = useState('')
+  const [receiptFileName, setReceiptFileName] = useState('')
+  const [submittedConfirmation, setSubmittedConfirmation] = useState(false)
+
+  useEffect(() => {
+    if (!paymentStep) return
+    const timer = setInterval(() => {
+      setSecondsLeft((s) => (s > 0 ? s - 1 : 0))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [paymentStep])
+
+  const selectedVariant =
+    item.variants.find((v) => v.id === selectedVariantId) || item.variants[0]
+
+  const aiSummaryText = useMemo(() => {
+    const userMsgs = aiChatHistory.filter((m) => m.role === 'user')
+    if (userMsgs.length === 0) return ''
+    return aiChatHistory
+      .slice(-6)
+      .map((m) => `${m.role === 'user' ? 'Client' : 'AI'}: ${m.text}`)
+      .join('\n')
+  }, [aiChatHistory])
 
   const calc = useMemo(() => {
     const dur = niche.durations.find((d) => d.value === form.duration) || niche.durations[0]
@@ -78,25 +127,78 @@ export default function BookingModal({
     }
   }, [item, form.duration, niche.durations, market.usdRate])
 
-  async function handleSubmit(e: React.FormEvent) {
+  // Build dynamic WhatsApp URL containing ALL client fields + selected color/unit + receipt/ref + AI chat history!
+  const finalWhatsappUrl = useMemo(() => {
+    if (!paymentStep) return ''
+    const waDigits = operatorWhatsApp.replace(/\D/g, '') || market.defaultWhatsApp
+    const variantLabel = selectedVariant?.label[lang] || ''
+    const receiptCombined = [receiptRef.trim(), receiptFileName ? `File: ${receiptFileName}` : '']
+      .filter(Boolean)
+      .join(' | ')
+
+    const lines = [
+      lang === 'ru'
+        ? `✅ БРОНЬ + ЧЕК ОПЛАТЫ #${paymentStep.refCode} (${brandName})`
+        : lang === 'ar'
+        ? `✅ تأكيد حجز + إيصال الدفع #${paymentStep.refCode} (${brandName})`
+        : `✅ BOOKING + PAYMENT RECEIPT #${paymentStep.refCode} (${brandName})`,
+      `${lang === 'ru' ? 'Модель и цвет' : lang === 'ar' ? 'الموديل واللون' : 'Model & Edition'}: ${item.name}${variantLabel ? ` — ${variantLabel}` : ''}`,
+      `${lang === 'ru' ? 'Дата и время' : lang === 'ar' ? 'التاريخ والوقت' : 'Date & Time'}: ${form.date} · ${form.time}`,
+      `${lang === 'ru' ? 'Пакет' : lang === 'ar' ? 'الباقة' : 'Package'}: ${calc.dur.label[lang]}`,
+      `${lang === 'ru' ? 'Клиент' : lang === 'ar' ? 'العميل' : 'Client'}: ${form.name} (${form.phone})`,
+      form.extraInfo
+        ? `${lang === 'ru' ? 'Детали' : lang === 'ar' ? 'ملاحظات' : 'Details'}: ${form.extraInfo}`
+        : '',
+      `${lang === 'ru' ? 'Итого' : lang === 'ar' ? 'الإجمالي' : 'Total'}: ${paymentStep.totalFormatted} | ${lang === 'ru' ? 'Депозит 20%' : lang === 'ar' ? 'العربون 20%' : '20% Deposit'}: ${paymentStep.depositFormatted}`,
+      receiptCombined
+        ? `🧾 ${lang === 'ru' ? 'Чек / Код транзакции' : lang === 'ar' ? 'إيصال / مرجع الدفع' : 'Payment Receipt / Ref'}: ${receiptCombined}`
+        : `🧾 ${lang === 'ru' ? 'Оплата по ссылке выполнена (прошу проверить SMS банка)' : lang === 'ar' ? 'تم الدفع عبر الرابط (يرجى التحقق من إشعار البنك)' : 'Paid via official link (please verify Bank/Ziina SMS)'}`,
+      aiSummaryText
+        ? `\n🤖 ${lang === 'ru' ? 'История чата с AI-консьержем' : lang === 'ar' ? 'ملخص محادثة المساعد الذكي' : 'AI Concierge Chat History'}:\n${aiSummaryText}`
+        : '',
+    ].filter(Boolean)
+
+    return `https://wa.me/${waDigits}?text=${encodeURIComponent(lines.join('\n'))}`
+  }, [
+    paymentStep,
+    operatorWhatsApp,
+    market.defaultWhatsApp,
+    selectedVariant,
+    lang,
+    receiptRef,
+    receiptFileName,
+    brandName,
+    item.name,
+    form,
+    calc.dur.label,
+    aiSummaryText,
+  ])
+
+  async function handleStep1Submit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
+    if (!isVariantOpen(selectedVariantId)) {
+      setError(t(lang, 'bookedPickAnother'))
+      return
+    }
     setLoading(true)
 
     try {
-      const paymentChoice = paymentLinkUrl ? 'payment_link_hold' : 'deposit_online'
       const res = await fetch('/api/public/booking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           itemId: item.id,
+          variantId: selectedVariantId,
+          variantLabel: selectedVariant?.label[lang] || selectedVariant?.label.en,
           brandName,
           operatorWhatsApp,
           market: market.id,
           niche: niche.id,
           lang,
-          paymentChoice,
+          paymentChoice: 'payment_link_hold',
           paymentLinkUrl: paymentLinkUrl || undefined,
+          aiChatSummary: aiSummaryText || undefined,
           startDate: form.date || tomorrow,
           endDate: form.date || tomorrow,
           startTime: form.time || '17:00',
@@ -119,26 +221,17 @@ export default function BookingModal({
         return
       }
 
-      if (data.mode === 'payment_link_hold') {
-        onSlotLocked(item.id, 'hold', data.refCode)
-        setResultState({
-          mode: 'payment_link_hold',
-          refCode: data.refCode,
-          depositFormatted: data.priceCalculation?.deposit || calc.depositStr,
-          totalFormatted: data.priceCalculation?.total || calc.totalStr,
-          whatsappUrl: data.whatsappUrl,
-          paymentLinkUrl: data.paymentLinkUrl,
-        })
-        return
-      }
-
-      onSlotLocked(item.id, 'locked', data.refCode)
-      setResultState({
-        mode: 'instant_locked',
+      // Place a 15-minute HOLD on ONLY the chosen color/variant (other colors stay open!)
+      onSlotLocked(item.id, selectedVariantId, 'hold', data.refCode)
+      setSecondsLeft(15 * 60)
+      setPaymentStep({
         refCode: data.refCode,
         depositFormatted: data.priceCalculation?.deposit || calc.depositStr,
         totalFormatted: data.priceCalculation?.total || calc.totalStr,
-        whatsappUrl: data.whatsappUrl,
+        paymentLinkUrl:
+          data.paymentLinkUrl ||
+          paymentLinkUrl ||
+          `https://pay.ziina.com/${brandName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'arabianconcierge'}`,
       })
     } catch {
       setError(t(lang, 'errNetwork'))
@@ -146,6 +239,16 @@ export default function BookingModal({
       setLoading(false)
     }
   }
+
+  function handleConfirmAndOpenWhatsApp() {
+    if (!paymentStep) return
+    setSubmittedConfirmation(true)
+    onSlotLocked(item.id, selectedVariantId, 'locked', paymentStep.refCode)
+    window.open(finalWhatsappUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
+  const ss = String(secondsLeft % 60).padStart(2, '0')
 
   return (
     <div
@@ -162,10 +265,13 @@ export default function BookingModal({
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
           <div className="min-w-0">
             <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
-              {brandName} · {market.city[lang]}
+              {brandName} · {paymentStep ? t(lang, 'step2Badge') : t(lang, 'step1Badge')}
             </p>
             <h3 className="font-serif-display mt-0.5 truncate text-2xl font-semibold">{item.name}</h3>
-            <p className="mt-0.5 truncate text-xs opacity-70">{item.specs[lang]}</p>
+            <p className="mt-0.5 truncate text-xs opacity-70">
+              {selectedVariant ? `${selectedVariant.label[lang]} · ` : ''}
+              {item.specs[lang]}
+            </p>
           </div>
           <button
             type="button"
@@ -177,76 +283,167 @@ export default function BookingModal({
           </button>
         </div>
 
-        {resultState ? (
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
-            <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-5 text-center">
-              {resultState.mode === 'payment_link_hold' ? (
-                <Clock className="mx-auto mb-2 text-amber-400" size={34} />
-              ) : (
-                <CheckCircle2 className="mx-auto mb-2 text-emerald-500" size={34} />
-              )}
-              <h4 className="font-serif-display text-2xl font-semibold">
-                {resultState.mode === 'payment_link_hold'
-                  ? t(lang, 'holdTitle')
-                  : t(lang, 'voucherTitle')}
-              </h4>
-              <p className="mt-1.5 text-xs leading-relaxed opacity-80">
-                {resultState.mode === 'payment_link_hold'
-                  ? t(lang, 'holdSub')
-                  : t(lang, 'voucherSub')}
-              </p>
-
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-1.5 text-xs font-bold">
-                <span>{t(lang, 'refLabel')}:</span>
-                <bdi dir="ltr" className="text-[var(--ring)]">#{resultState.refCode}</bdi>
+        {/* STEP 2: 15-Minute Hold + Official Payment Link + Receipt Upload + WhatsApp Export */}
+        {paymentStep ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              {/* Countdown & Reference Banner */}
+              <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
+                    <Clock size={16} />
+                    <span>
+                      {t(lang, 'holdCountdownLabel')} <bdi dir="ltr">{mm}:{ss}</bdi>
+                    </span>
+                  </div>
+                  <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-0.5 text-[11px] font-bold">
+                    <bdi dir="ltr">#{paymentStep.refCode}</bdi>
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed opacity-85">
+                  {t(lang, 'holdSub')}
+                </p>
               </div>
 
-              <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs opacity-85">
-                <span>
-                  <bdi dir="ltr">{form.date} · {form.time}</bdi>
-                </span>
-                <span>·</span>
-                <span>
-                  {t(lang, 'depositShort')}: <bdi dir="ltr" className="font-bold">{resultState.depositFormatted}</bdi>
-                </span>
+              {/* 1. Official Operator Payment Link */}
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--ring)]">
+                  {t(lang, 'stepPayTitle')}
+                </p>
+                <div className="mt-2 flex items-center justify-between text-sm font-bold">
+                  <span>{t(lang, 'depositShort')}</span>
+                  <bdi dir="ltr" className="text-base text-[var(--ring)]">
+                    {paymentStep.depositFormatted}
+                  </bdi>
+                </div>
+                <a
+                  href={paymentStep.paymentLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
+                >
+                  <span>{t(lang, 'openPaymentLink')}</span>
+                  <ExternalLink size={14} />
+                </a>
+                <p className="mt-2 break-all text-center font-mono text-[10px] opacity-60" dir="ltr">
+                  {paymentStep.paymentLinkUrl}
+                </p>
+              </div>
+
+              {/* 2. Attach Receipt / Transaction ID */}
+              <div className="space-y-3 rounded-2xl border border-[var(--border)] p-4 text-xs">
+                <p className="font-bold uppercase tracking-wider">{t(lang, 'stepReceiptTitle')}</p>
+
+                <label className="block">
+                  <span className="mb-1 block font-semibold opacity-75">
+                    {t(lang, 'receiptInputLabel')}
+                  </span>
+                  <input
+                    dir="ltr"
+                    value={receiptRef}
+                    onChange={(e) => setReceiptRef(e.target.value)}
+                    placeholder={t(lang, 'receiptInputPlaceholder')}
+                    className="w-full text-left"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--ring)]/60 bg-[var(--muted)]/60 px-3 py-3 text-center font-semibold transition hover:border-[var(--ring)]">
+                  {receiptFileName ? (
+                    <>
+                      <FileCheck2 size={16} className="text-emerald-500" />
+                      <span className="truncate text-emerald-500">
+                        {t(lang, 'receiptFileAttached')} {receiptFileName}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload size={15} className="text-[var(--ring)]" />
+                      <span>{t(lang, 'receiptFileLabel')}</span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) setReceiptFileName(f.name)
+                    }}
+                  />
+                </label>
+
+                {aiSummaryText && (
+                  <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 size={14} className="shrink-0" />
+                    <span>{t(lang, 'aiHistoryBadge')}</span>
+                  </div>
+                )}
               </div>
             </div>
 
-            {resultState.mode === 'payment_link_hold' && resultState.paymentLinkUrl && (
-              <a
-                href={resultState.paymentLinkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] py-3.5 text-center text-sm font-bold uppercase tracking-wider text-[var(--accent-foreground)]"
+            {/* Pinned Step 2 Action Footer */}
+            <div className="shrink-0 space-y-2 border-t border-[var(--border)] bg-[var(--card)] px-5 py-3.5">
+              <button
+                type="button"
+                onClick={handleConfirmAndOpenWhatsApp}
+                className="w-full rounded-full bg-[#25D366] py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[#052110] transition hover:opacity-95"
               >
-                <span>{t(lang, 'openPaymentLink')}</span>
-                <ExternalLink size={15} />
-              </a>
-            )}
-
-            {resultState.whatsappUrl && (
-              <a
-                href={resultState.whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block w-full rounded-full bg-[#25D366] py-3.5 text-center text-sm font-bold text-[#062211]"
+                {submittedConfirmation ? '✅ ' : '💬 '}
+                {t(lang, 'confirmAndSendWa')}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full rounded-full border border-[var(--border)] py-2.5 text-xs font-bold uppercase tracking-wider"
               >
-                {t(lang, 'sendWaVoucher')}
-              </a>
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full rounded-full border border-[var(--border)] py-3 text-xs font-bold uppercase tracking-wider"
-            >
-              {t(lang, 'doneClose')}
-            </button>
+                {t(lang, 'doneClose')}
+              </button>
+            </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {/* Scrollable Form Fields */}
+          /* STEP 1: Client Info + Color/Unit Picker + Transparent Deposit Breakdown */
+          <form onSubmit={handleStep1Submit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              {/* Multi-Color / Multi-Unit Selector */}
+              {item.variants.length > 0 && (
+                <div className="mb-4">
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {t(lang, 'selectVariant')}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {item.variants.map((v) => {
+                      const open = isVariantOpen(v.id)
+                      const active = selectedVariantId === v.id
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          disabled={!open}
+                          onClick={() => setSelectedVariantId(v.id)}
+                          className={
+                            'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ' +
+                            (!open
+                              ? 'cursor-not-allowed border-[var(--border)] opacity-45 line-through'
+                              : active
+                              ? 'border-[var(--ring)] bg-[var(--muted)] ring-2 ring-[var(--ring)]/40'
+                              : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--ring)]')
+                          }
+                        >
+                          <span
+                            className="h-3 w-3 shrink-0 rounded-full border border-black/25"
+                            style={{ backgroundColor: v.colorHex }}
+                          />
+                          <span>{v.label[lang]}</span>
+                          <span className="text-[10px] opacity-70">
+                            ({open ? t(lang, 'availableShort') : t(lang, 'bookedShort')})
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <label className="col-span-2">
                   <span className="mb-1 block text-xs font-semibold uppercase tracking-wider opacity-75">
@@ -370,9 +567,16 @@ export default function BookingModal({
                 </div>
                 <p className="pt-0.5 text-[11px] opacity-65">{t(lang, 'balanceNote')}</p>
               </div>
+
+              {aiSummaryText && (
+                <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 size={14} className="shrink-0" />
+                  <span>{t(lang, 'aiHistoryBadge')}</span>
+                </div>
+              )}
             </div>
 
-            {/* Pinned Bottom Action Bar — Always Visible on Desktop & Mobile */}
+            {/* Pinned Step 1 Action Bar */}
             <div className="shrink-0 border-t border-[var(--border)] bg-[var(--card)] px-5 py-3.5">
               {error && (
                 <p className="mb-2.5 rounded-xl border border-red-400/40 bg-red-500/10 p-2.5 text-xs leading-relaxed text-red-500">
@@ -383,13 +587,9 @@ export default function BookingModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-full bg-[var(--accent)] py-3.5 text-sm font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95 disabled:opacity-60"
+                className="w-full rounded-full bg-[var(--accent)] py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95 disabled:opacity-60 sm:text-sm"
               >
-                {loading
-                  ? t(lang, 'processing')
-                  : paymentLinkUrl
-                  ? t(lang, 'payViaOperatorLink')
-                  : t(lang, 'payDeposit')}
+                {loading ? t(lang, 'processing') : t(lang, 'proceedToPayment')}
               </button>
 
               <div className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] opacity-65">

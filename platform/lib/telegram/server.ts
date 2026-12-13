@@ -31,6 +31,9 @@ export interface BookingNotificationData {
     currency: string
     paymentType?: 'deposit' | 'full'
     extraInfo?: string | null
+    variantLabel?: string | null
+    paymentReference?: string | null
+    aiChatSummary?: string | null
   }
 }
 
@@ -96,13 +99,16 @@ export async function sendTelegramNotification(data: BookingNotificationData): P
         `🛡 <b>PAYMENT VERIFICATION REQUIRED (15-MIN HOLD)</b>`,
         ``,
         `👤 <b>Client:</b> ${escapeHtml(booking.customerName)} (<code>${escapeHtml(booking.customerPhone)}</code>)`,
-        `🚘 <b>Item:</b> ${escapeHtml(booking.itemName)}`,
+        `🚘 <b>Item:</b> ${escapeHtml(booking.itemName)}${booking.variantLabel ? ` (${escapeHtml(booking.variantLabel)})` : ''}`,
         `📅 <b>Schedule:</b> ${escapeHtml(booking.startDate)} · ${escapeHtml(booking.startTime)}`,
         `💵 <b>Expected Deposit:</b> <b>${escapeHtml(depText)}</b>`,
+        booking.paymentReference ? `🧾 <b>Client Receipt / Ref:</b> <code>${escapeHtml(booking.paymentReference)}</code>` : '',
+        booking.extraInfo ? `📝 <b>Details:</b> ${escapeHtml(booking.extraInfo)}` : '',
+        booking.aiChatSummary ? `🤖 <b>AI Chat Summary:</b>\n${escapeHtml(booking.aiChatSummary.slice(0, 450))}` : '',
         `🆔 <b>Ref:</b> <code>#${escapeHtml(refCode)}</code>`,
         ``,
         `⚠️ <b>ANTI-FAKE SHIELD:</b> Do NOT trust screenshots! Check your actual Bank / Ziina SMS or app for <b>${escapeHtml(depText)}</b> before locking the calendar:`,
-      ].join('\n')
+      ].filter(Boolean).join('\n')
 
       if (verifyUrls) {
         inlineKeyboard.push([

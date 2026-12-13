@@ -472,58 +472,36 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
   const refCode = bookingId.slice(0, 8).toUpperCase()
   const brandName = input.brandName || niche.defaultBrand
   const waDigits = (input.operatorWhatsApp || market.defaultWhatsApp).replace(/\D/g, '')
+  const variantText = input.variantLabel ? ` (${input.variantLabel})` : ''
+  const defaultBrandSlug = brandName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'arabianconcierge'
+  const effectivePayLink = input.paymentLinkUrl || `https://pay.ziina.com/${defaultBrandSlug}`
 
-  // If operator static payment link was supplied via ?paylink= or env, run Mode B 15-min hold!
-  if (input.paymentChoice === 'payment_link_hold' && input.paymentLinkUrl) {
-    const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
-    const confirmToken = signBookingVerificationToken(bookingId, 'confirm')
-    const rejectToken = signBookingVerificationToken(bookingId, 'reject')
+  // Build complete localized WhatsApp summary with client inputs, color/unit, receipt, and AI chat history
+  const waLines = [
+    lang === 'ru'
+      ? `✅ ЗАЯВКА НА БРОНЬ #${refCode} (${brandName})`
+      : lang === 'ar'
+      ? `✅ طلب حجز مؤكد #${refCode} (${brandName})`
+      : `✅ RESERVATION REQUEST #${refCode} (${brandName})`,
+    `${lang === 'ru' ? 'Модель' : lang === 'ar' ? 'الخيار' : 'Selection'}: ${item.name}${variantText}`,
+    `${lang === 'ru' ? 'Дата и время' : lang === 'ar' ? 'التاريخ والوقت' : 'Schedule'}: ${input.startDate} · ${input.startTime}`,
+    `${lang === 'ru' ? 'Пакет' : lang === 'ar' ? 'الباقة' : 'Package'}: ${durationOption.label[lang]}`,
+    `${lang === 'ru' ? 'Клиент' : lang === 'ar' ? 'العميل' : 'Client'}: ${input.customerName} (${input.customerPhone})`,
+    input.extraInfo
+      ? `${lang === 'ru' ? 'Детали' : lang === 'ar' ? 'التفاصيل' : 'Notes'}: ${input.extraInfo}`
+      : '',
+    `${lang === 'ru' ? 'Итого' : lang === 'ar' ? 'الإجمالي' : 'Total'}: ${priceCalc.formatted.total} | ${lang === 'ru' ? 'Депозит 20%' : lang === 'ar' ? 'العربون 20%' : '20% Deposit'}: ${priceCalc.formatted.deposit}`,
+    input.paymentReference
+      ? `${lang === 'ru' ? 'Чек / ID оплаты' : lang === 'ar' ? 'إيصال / مرجع الدفع' : 'Payment Receipt / Ref'}: ${input.paymentReference}`
+      : '',
+    input.aiChatSummary
+      ? `\n🤖 ${lang === 'ru' ? 'История чата с AI-консьержем' : lang === 'ar' ? 'ملخص محادثة المساعد الذكي' : 'AI Concierge Chat History'}:\n${input.aiChatSummary.slice(0, 600)}`
+      : '',
+  ].filter(Boolean)
 
-    await sendTelegramNotification({
-      type: 'booking_hold_verification',
-      operatorId: 'live-pitch',
-      operatorBrand: brandName,
-      operatorWhatsApp: waDigits,
-      verifyUrls: {
-        confirmUrl: `${ctx.origin}/api/telegram/verify?booking_id=${bookingId}&action=confirm&token=${confirmToken}&phone=${encodeURIComponent(input.customerPhone)}&name=${encodeURIComponent(input.customerName)}&item=${encodeURIComponent(item.name)}&brand=${encodeURIComponent(brandName)}`,
-        rejectUrl: `${ctx.origin}/api/telegram/verify?booking_id=${bookingId}&action=reject&token=${rejectToken}`,
-      },
-      booking: {
-        id: bookingId,
-        itemName: item.name,
-        customerName: input.customerName,
-        customerPhone: input.customerPhone,
-        startDate: input.startDate,
-        startTime: input.startTime,
-        totalCents: priceCalc.totalCents,
-        depositCents: priceCalc.depositCents,
-        currency: market.currency,
-        extraInfo: input.extraInfo,
-      },
-    })
+  const fullWhatsappUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(waLines.join('\n'))}`
 
-    return {
-      status: 200,
-      payload: {
-        success: true,
-        data: {
-          mode: 'payment_link_hold',
-          paymentLinkUrl: input.paymentLinkUrl,
-          bookingId,
-          refCode,
-          holdExpiresAt,
-          itemName: item.name,
-          operatorBrand: brandName,
-          whatsappUrl: `https://wa.me/${waDigits}?text=${encodeURIComponent(
-            `Hello ${brandName}! I placed a 15-min hold (#${refCode}) for ${item.name} on ${input.startDate} at ${input.startTime} and opened your official payment link (${priceCalc.formatted.deposit}).`
-          )}`,
-          priceCalculation: priceCalc.formatted,
-        },
-      },
-    }
-  }
-
-  // If Stripe is configured and user selected online card deposit, create real Stripe Checkout even in pitch mode!
+  // If Stripe is configured and user selected online card deposit, create real Stripe Checkout
   if (input.paymentChoice === 'deposit_online' && isStripeConfigured()) {
     const successUrl = `${ctx.origin}/booking/success?session_id={CHECKOUT_SESSION_ID}&booking_id=${bookingId}`
     const cancelUrl = `${ctx.origin}/booking/cancel?booking_id=${bookingId}`
@@ -531,7 +509,7 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     const session = await createBookingCheckoutSession({
       bookingId,
       operatorId: 'live-pitch',
-      itemName: item.name,
+      itemName: `${item.name}${variantText}`,
       itemDescription: `${brandName} · ${input.startDate} ${input.startTime} · ${durationOption.label.en}`,
       amountCents: priceCalc.depositCents,
       currency: market.currency,
@@ -558,15 +536,24 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     }
   }
 
-  // Interactive Live System Lock (Default for live operator pitch & instant verification)
+  // Default Live 2-Step Flow: 15-Minute Hold + Official Payment Link + Anti-Fake Telegram Shield + Full WhatsApp Export
+  const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
+  const confirmToken = signBookingVerificationToken(bookingId, 'confirm')
+  const rejectToken = signBookingVerificationToken(bookingId, 'reject')
+
   await sendTelegramNotification({
-    type: 'booking_confirmed',
+    type: 'booking_hold_verification',
     operatorId: 'live-pitch',
     operatorBrand: brandName,
     operatorWhatsApp: waDigits,
+    verifyUrls: {
+      confirmUrl: `${ctx.origin}/api/telegram/verify?booking_id=${bookingId}&action=confirm&token=${confirmToken}&phone=${encodeURIComponent(input.customerPhone)}&name=${encodeURIComponent(input.customerName)}&item=${encodeURIComponent(`${item.name}${variantText}`)}&brand=${encodeURIComponent(brandName)}`,
+      rejectUrl: `${ctx.origin}/api/telegram/verify?booking_id=${bookingId}&action=reject&token=${rejectToken}`,
+    },
     booking: {
       id: bookingId,
       itemName: item.name,
+      variantLabel: input.variantLabel || null,
       customerName: input.customerName,
       customerPhone: input.customerPhone,
       startDate: input.startDate,
@@ -575,6 +562,8 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
       depositCents: priceCalc.depositCents,
       currency: market.currency,
       extraInfo: input.extraInfo,
+      paymentReference: input.paymentReference || null,
+      aiChatSummary: input.aiChatSummary || null,
     },
   })
 
@@ -583,14 +572,14 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     payload: {
       success: true,
       data: {
-        mode: 'instant_locked',
+        mode: 'payment_link_hold',
+        paymentLinkUrl: effectivePayLink,
         bookingId,
         refCode,
-        itemName: item.name,
+        holdExpiresAt,
+        itemName: `${item.name}${variantText}`,
         operatorBrand: brandName,
-        whatsappUrl: `https://wa.me/${waDigits}?text=${encodeURIComponent(
-          `✅ VERIFIED RESERVATION #${refCode}\nBrand: ${brandName}\nSelection: ${item.name}\nDate & Time: ${input.startDate} · ${input.startTime}\nPackage: ${durationOption.label.en}\nClient: ${input.customerName} (${input.customerPhone})\nTotal: ${priceCalc.formatted.total} | 20% Deposit Locked: ${priceCalc.formatted.deposit}`
-        )}`,
+        whatsappUrl: fullWhatsappUrl,
         priceCalculation: priceCalc.formatted,
       },
     },

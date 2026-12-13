@@ -119,6 +119,14 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
               ? { en: row.next_free_time, ru: row.next_free_time, ar: row.next_free_time }
               : undefined,
             sketchfabId: row.sketchfab_id || undefined,
+            variants: [
+              {
+                id: 'primary',
+                colorHex: '#18181b',
+                status: row.status === 'available' && (row.units_available ?? 1) > 0 ? 'available' : 'booked',
+                label: { en: 'Primary Edition', ru: 'Основной вариант', ar: 'الإصدار الأساسي' },
+              },
+            ],
           }
         })
       }

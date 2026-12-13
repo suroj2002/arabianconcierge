@@ -45,6 +45,10 @@ export const bookingFormSchema = z.object({
   lang: langSchema.optional(),
   paymentChoice: z.enum(['deposit_online', 'payment_link_hold', 'sandbox_test']).optional(),
   paymentLinkUrl: z.string().url().max(500).optional().or(z.literal('')),
+  variantId: z.string().max(80).optional(),
+  variantLabel: z.string().max(120).optional(),
+  paymentReference: z.string().max(240).optional(),
+  aiChatSummary: z.string().max(1500).optional(),
   startDate: dateSchema,
   endDate: dateSchema,
   startTime: timeSchema,
@@ -131,7 +135,7 @@ export const aiChatSchema = z.object({
   niche: nicheSchema,
   market: marketSchema,
   sessionId: z.string().min(1).max(120),
-  lockedItemIds: z.array(z.string().max(100)).max(20).optional(),
+  lockedItemIds: z.array(z.string().max(160)).max(80).optional(),
 })
 
 export type AiChatInput = z.infer<typeof aiChatSchema>

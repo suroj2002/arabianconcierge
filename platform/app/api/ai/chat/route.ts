@@ -24,6 +24,7 @@ interface NormalizedCatalogItem {
   status: 'available' | 'booked'
   unitsAvailable: number
   nextFree?: string
+  variantsSummary?: string
 }
 
 export async function POST(request: NextRequest) {
@@ -151,7 +152,21 @@ export async function POST(request: NextRequest) {
     // Use rich server-side GCC catalog if DB had no items for this query
     if (catalogItems.length === 0) {
       catalogItems = fallback.items.map((it) => {
-        const isLocked = lockedItemIds.includes(it.id) || it.status !== 'available'
+        const variantStatuses = it.variants.map((v) => {
+          const isVLocked =
+            v.status !== 'available' ||
+            lockedItemIds.includes(`${it.id}:${v.id}`) ||
+            lockedItemIds.includes(it.id)
+          return {
+            label: v.label[lang],
+            open: !isVLocked,
+          }
+        })
+        const openCount = variantStatuses.filter((v) => v.open).length
+        const variantsSummary = variantStatuses
+          .map((v) => `${v.label} [${v.open ? 'AVAILABLE' : 'BOOKED'}]`)
+          .join(', ')
+
         return {
           id: it.id,
           name: it.name,
@@ -160,9 +175,10 @@ export async function POST(request: NextRequest) {
           basePriceCents: it.basePriceCents,
           currency: it.currency,
           vatRate: it.vatRate,
-          status: isLocked ? 'booked' : 'available',
-          unitsAvailable: isLocked ? 0 : it.unitsAvailable,
+          status: openCount > 0 ? 'available' : 'booked',
+          unitsAvailable: openCount,
           nextFree: it.nextFreeLabel?.[lang],
+          variantsSummary,
         }
       })
     }
@@ -172,9 +188,10 @@ export async function POST(request: NextRequest) {
         const baseStr = formatMajor(item.basePriceCents, item.currency)
         const statusStr =
           item.status === 'available'
-            ? `AVAILABLE NOW (${item.unitsAvailable} slot open)`
+            ? `AVAILABLE NOW (${item.unitsAvailable} open)`
             : `RESERVED / LOCKED${item.nextFree ? ` (Next free: ${item.nextFree})` : ''}`
-        return `- ${item.name} (${item.tag}) | Base rate: ${baseStr} ${unitLabel} | Status: ${statusStr} | Specs: ${item.specs}`
+        const varText = item.variantsSummary ? ` | Colors/Units: ${item.variantsSummary}` : ''
+        return `- ${item.name} (${item.tag}) | Base rate: ${baseStr} ${unitLabel} | Status: ${statusStr}${varText} | Specs: ${item.specs}`
       })
       .join('\n')
 
@@ -313,6 +330,7 @@ function buildSystemInstruction(params: {
 STRICT OPERATIONAL RULES:
 1. Answer ONLY using the VERIFIED LIVE CATALOG and PACKAGES below. Never invent models, discounts, or prices.
 2. If an item is marked RESERVED / LOCKED, clearly state it is currently booked and immediately recommend 1-2 AVAILABLE NOW items from the catalog with their exact base prices.
+2b. Each model may have several Colors/Units. If the requested color/unit is BOOKED but another color/unit of the SAME model is AVAILABLE, say so explicitly first (e.g. "Black is booked, but Red and Yellow are free now") before suggesting other models.
 3. Explain clearly when relevant: clients can lock their slot immediately online with a 20% deposit (${params.payBadges}); ${params.vatLabel} applies transparently. Airport hub: ${params.marketAirport}.
 4. If the user asks anything unrelated to our catalog, pricing, availability, or booking, politely decline in 1 sentence and steer back to reserving.
 5. Keep replies crisp, confident, and high-trust (2 to 4 short sentences max, plain text without markdown asterisks). End with a clear next step to open the Reserve modal or share their preferred date/time.

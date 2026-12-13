@@ -3,12 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { MessageSquareText, Send, Sparkles, X } from 'lucide-react'
 import type { MarketId, NicheId } from '@/lib/types/database'
+import type { ChatHistoryEntry } from './BookingModal'
 import { t, type Lang } from '@/lib/i18n-ui'
-
-interface ChatMsg {
-  role: 'assistant' | 'user'
-  text: string
-}
 
 interface AiConciergeWidgetProps {
   lang: Lang
@@ -17,6 +13,8 @@ interface AiConciergeWidgetProps {
   brandName: string
   operatorId?: string
   lockedItemIds: string[]
+  messages: ChatHistoryEntry[]
+  onMessagesChange: (updater: (prev: ChatHistoryEntry[]) => ChatHistoryEntry[]) => void
 }
 
 export default function AiConciergeWidget({
@@ -26,19 +24,14 @@ export default function AiConciergeWidget({
   brandName,
   operatorId,
   lockedItemIds,
+  messages,
+  onMessagesChange,
 }: AiConciergeWidgetProps) {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [sessionId] = useState(() => `sess_${Math.random().toString(36).slice(2, 11)}`)
-  const [messages, setMessages] = useState<ChatMsg[]>([
-    { role: 'assistant', text: t(lang, 'aiGreeting') },
-  ])
   const scrollRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    setMessages([{ role: 'assistant', text: t(lang, 'aiGreeting') }])
-  }, [lang, niche, market])
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -55,7 +48,7 @@ export default function AiConciergeWidget({
     if (!clean || loading) return
 
     setInput('')
-    setMessages((prev) => [...prev, { role: 'user', text: clean }])
+    onMessagesChange((prev) => [...prev, { role: 'user', text: clean }])
     setLoading(true)
 
     try {
@@ -75,9 +68,9 @@ export default function AiConciergeWidget({
       })
       const json = await res.json().catch(() => null)
       const reply = json?.data?.reply || json?.error || t(lang, 'aiFallback')
-      setMessages((prev) => [...prev, { role: 'assistant', text: reply }])
+      onMessagesChange((prev) => [...prev, { role: 'assistant', text: reply }])
     } catch {
-      setMessages((prev) => [
+      onMessagesChange((prev) => [
         ...prev,
         {
           role: 'assistant',
@@ -95,7 +88,7 @@ export default function AiConciergeWidget({
     <div className="fixed bottom-24 end-4 z-40 md:bottom-6" onClick={(e) => e.stopPropagation()}>
       {open ? (
         <div
-          className="luxury-card flex w-[min(92vw,370px)] flex-col shadow-2xl"
+          className="luxury-modal flex w-[min(92vw,370px)] flex-col overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--muted)] px-4 py-3">
@@ -103,7 +96,9 @@ export default function AiConciergeWidget({
               <Sparkles size={16} className="text-[var(--ring)]" />
               <div>
                 <p className="text-xs font-bold">{t(lang, 'aiTitle')}</p>
-                <p className="text-[10px] opacity-70">{brandName} · {t(lang, 'aiSub')}</p>
+                <p className="text-[10px] opacity-70">
+                  {brandName} · {t(lang, 'aiSub')}
+                </p>
               </div>
             </div>
             <button
@@ -119,7 +114,10 @@ export default function AiConciergeWidget({
             </button>
           </div>
 
-          <div ref={scrollRef} className="max-h-72 min-h-[210px] space-y-2.5 overflow-y-auto p-3.5 text-xs leading-relaxed">
+          <div
+            ref={scrollRef}
+            className="max-h-72 min-h-[210px] space-y-2.5 overflow-y-auto p-3.5 text-xs leading-relaxed"
+          >
             {messages.map((m, idx) => (
               <div
                 key={idx}
@@ -153,10 +151,7 @@ export default function AiConciergeWidget({
             ))}
           </div>
 
-          <form
-            onSubmit={(e) => sendQuery(input, e)}
-            className="flex items-center gap-2 p-3"
-          >
+          <form onSubmit={(e) => sendQuery(input, e)} className="flex items-center gap-2 p-3">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
