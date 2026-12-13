@@ -167,50 +167,86 @@ export default function CatalogClient({
           </div>
 
           {flagship && (
-            <div className="luxury-card mt-6 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ring)]">
-                  {flagship.tag[lang]}
-                </span>
-                <span className="text-[11px] font-semibold opacity-70">
-                  {flagship.capacityLabel[lang]}
+            <div className="luxury-card mt-6">
+              {/* Mobile-only flagship photo sits cleanly at the TOP of the first card */}
+              <div className="relative lg:hidden">
+                <img
+                  src={flagship.image || '/images/yacht-hero.webp'}
+                  alt={flagship.name || brandName}
+                  className="h-56 w-full object-cover"
+                />
+                <span className="absolute end-3 top-3 rounded-full bg-emerald-950/90 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                  {slotStates[flagship.id]?.state === 'hold'
+                    ? t(lang, 'holdActive')
+                    : slotStates[flagship.id] || flagship.status !== 'available'
+                    ? t(lang, 'reservedSlot')
+                    : t(lang, 'availableNow')}
                 </span>
               </div>
-              <h2 className="font-serif-display mt-1 text-2xl font-semibold">{flagship.name}</h2>
-              <p className="mt-1 text-2xl font-bold">
-                <bdi dir="ltr">{formatCardPrice(flagship.basePriceCents, flagship.currency)}</bdi>{' '}
-                <span className="text-xs font-normal opacity-65">
-                  (<bdi dir="ltr">~${flagship.baseUsd.toLocaleString()}</bdi>) {niche.unitLabel[lang]}
-                </span>
-              </p>
-              <p className="mt-1.5 text-xs opacity-75">{flagship.specs[lang]}</p>
 
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedItem(flagship)}
-                  className="rounded-full bg-[var(--accent)] px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
-                >
-                  {t(lang, 'bookThis')}
-                </button>
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-[var(--border)] px-4 py-3.5 text-center text-xs font-bold transition hover:border-[var(--ring)]"
-                >
-                  {t(lang, 'askWa')}
-                </a>
+              <div className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ring)]">
+                    {flagship.tag[lang]}
+                  </span>
+                  <span className="text-[11px] font-semibold opacity-70">
+                    {flagship.capacityLabel[lang]}
+                  </span>
+                </div>
+                <h2 className="font-serif-display mt-1 text-2xl font-semibold">{flagship.name}</h2>
+                <p className="mt-1 text-2xl font-bold">
+                  <bdi dir="ltr">{formatCardPrice(flagship.basePriceCents, flagship.currency)}</bdi>{' '}
+                  <span className="text-xs font-normal opacity-65">
+                    (<bdi dir="ltr">~${flagship.baseUsd.toLocaleString()}</bdi>) {niche.unitLabel[lang]}
+                  </span>
+                </p>
+                <p className="mt-1.5 text-xs opacity-75">{flagship.specs[lang]}</p>
+
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedItem(flagship)}
+                    className="rounded-full bg-[var(--accent)] px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
+                  >
+                    {t(lang, 'bookThis')}
+                  </button>
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-[var(--border)] px-4 py-3.5 text-center text-xs font-bold transition hover:border-[var(--ring)]"
+                  >
+                    {t(lang, 'askWa')}
+                  </a>
+                </div>
               </div>
             </div>
           )}
+
+          {/* Mobile-only airport & payment badges */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] opacity-70 lg:hidden">
+            <span>
+              <bdi dir="ltr">{market.airport}</bdi> · {t(lang, 'vipDesk')}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {market.payBadges.map((b) => (
+                <span
+                  key={b}
+                  className="rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 font-medium"
+                >
+                  <bdi dir="ltr">{b}</bdi>
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="relative">
+        {/* Desktop-only large editorial hero image */}
+        <div className="relative hidden lg:block">
           <img
             src={flagship?.image || '/images/yacht-hero.webp'}
             alt={flagship?.name || brandName}
-            className="h-[330px] w-full rounded-[1.5rem] object-cover shadow-2xl sm:h-[430px] lg:h-[510px]"
+            className="h-[510px] w-full rounded-[1.5rem] object-cover shadow-2xl"
           />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] opacity-70">
             <span>
@@ -333,10 +369,10 @@ export default function CatalogClient({
       </footer>
 
       {/* Mobile Sticky Conversion Bar */}
-      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-3 gap-2 rounded-full border border-[var(--border)] bg-[var(--card)]/95 p-2 shadow-xl backdrop-blur-xl md:hidden">
+      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-3 gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]/95 p-1.5 shadow-xl backdrop-blur-xl md:hidden">
         <a
           href={`tel:+${waDigits}`}
-          className="rounded-full py-2.5 text-center text-xs font-bold"
+          className="truncate rounded-full px-2 py-2.5 text-center text-[11px] font-bold"
         >
           {t(lang, 'call')}
         </a>
@@ -344,14 +380,14 @@ export default function CatalogClient({
           href={waHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-full py-2.5 text-center text-xs font-bold"
+          className="truncate rounded-full px-2 py-2.5 text-center text-[11px] font-bold"
         >
           {t(lang, 'whatsapp')}
         </a>
         <button
           type="button"
           onClick={() => flagship && setSelectedItem(flagship)}
-          className="rounded-full bg-[var(--accent)] py-2.5 text-center text-xs font-bold uppercase text-[var(--accent-foreground)]"
+          className="truncate rounded-full bg-[var(--accent)] px-2.5 py-2.5 text-center text-[11px] font-bold uppercase text-[var(--accent-foreground)]"
         >
           {t(lang, 'book')}
         </button>

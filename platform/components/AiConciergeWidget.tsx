@@ -92,7 +92,7 @@ export default function AiConciergeWidget({
   const quickQueries = [t(lang, 'aiQuick1'), t(lang, 'aiQuick2'), t(lang, 'aiQuick3')]
 
   return (
-    <div className="fixed bottom-20 end-4 z-40 md:bottom-6" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed bottom-24 end-4 z-40 md:bottom-6" onClick={(e) => e.stopPropagation()}>
       {open ? (
         <div
           className="luxury-card flex w-[min(92vw,370px)] flex-col shadow-2xl"
