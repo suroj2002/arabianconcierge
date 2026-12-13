@@ -200,7 +200,7 @@ export default function CatalogClient({
           </div>
 
           {flagship && (
-            <div className="luxury-card mt-6">
+            <div id="flagship-card" className="luxury-card mt-6">
               {/* Mobile-only flagship photo at TOP of the first card */}
               <div className="relative lg:hidden">
                 <img

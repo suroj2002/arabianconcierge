@@ -30,6 +30,9 @@ export default function AiConciergeWidget({
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  // Mobile: hide the floating pill while the flagship hero card is on screen,
+  // otherwise it covers that card's primary CTA. Chat panel (open) is never hidden.
+  const [heroVisible, setHeroVisible] = useState(false)
   const [sessionId] = useState(() => `sess_${Math.random().toString(36).slice(2, 11)}`)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
@@ -38,6 +41,17 @@ export default function AiConciergeWidget({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
   }, [messages, open])
+
+  useEffect(() => {
+    const target = document.getElementById('flagship-card')
+    if (!target || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => setHeroVisible(entries[0]?.isIntersecting ?? false),
+      { threshold: 0.12 }
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [])
 
   async function sendQuery(textToSend: string, e?: React.MouseEvent | React.FormEvent) {
     if (e) {
@@ -85,7 +99,12 @@ export default function AiConciergeWidget({
   const quickQueries = [t(lang, 'aiQuick1'), t(lang, 'aiQuick2'), t(lang, 'aiQuick3')]
 
   return (
-    <div className="fixed bottom-24 end-4 z-40 md:bottom-6" onClick={(e) => e.stopPropagation()}>
+    <div
+      className={`fixed bottom-24 end-3 z-40 transition-all duration-300 md:bottom-6 md:end-4 ${
+        heroVisible && !open ? 'pointer-events-none translate-y-3 opacity-0 md:pointer-events-auto md:translate-y-0 md:opacity-100' : ''
+      }`}
+      onClick={(e) => e.stopPropagation()}
+    >
       {open ? (
         <div
           className="luxury-modal flex w-[min(92vw,370px)] flex-col overflow-hidden"
@@ -176,10 +195,11 @@ export default function AiConciergeWidget({
             e.stopPropagation()
             setOpen(true)
           }}
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--ring)] bg-[var(--card)] px-4 py-2.5 text-xs font-bold shadow-xl transition hover:scale-[1.02]"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--ring)] bg-[var(--card)] px-3 py-3 text-xs font-bold shadow-xl transition hover:scale-[1.02] md:px-4 md:py-2.5"
+          aria-label={t(lang, 'aiButton')}
         >
-          <MessageSquareText size={15} className="text-[var(--ring)]" />
-          <span>{t(lang, 'aiButton')}</span>
+          <MessageSquareText size={17} className="shrink-0 text-[var(--ring)]" />
+          <span className="hidden sm:inline">{t(lang, 'aiButton')}</span>
         </button>
       )}
     </div>
