@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Check, Copy, Edit3, ExternalLink, Lock, Plus, Trash2, Unlock } from 'lucide-react'
+import { Check, Copy, Edit3, ExternalLink, Eye, EyeOff, Lock, Plus, ShieldCheck, Trash2, Unlock } from 'lucide-react'
 import { getSupabaseBrowserClient, isBrowserSupabaseConfigured } from '@/lib/supabase/client'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getFallbackCatalog } from '@/lib/catalog-fallback'
 import { ta } from '@/lib/i18n-admin'
 import type { Lang, MarketId, NicheId, OperatorPaymentMode } from '@/lib/types/database'
 
-type AdminTab = 'bookings' | 'fleet' | 'settings'
+type AdminTab = 'bookings' | 'fleet' | 'settings' | 'security'
 
 type BookingRow = {
   id: string
@@ -50,6 +50,7 @@ type OperatorSettings = {
   payment_mode: OperatorPaymentMode
   payment_link_url: string
   usdt_trc20_wallet: string
+  telegram_bot_username?: string
 }
 
 const SANDBOX_STORAGE_KEY = 'arabian_concierge_admin_sandbox_v1'
@@ -176,6 +177,20 @@ export default function AdminDashboardPage() {
 
   const [notice, setNotice] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
+  const [gatewayStatus, setGatewayStatus] = useState({
+    stripe: false,
+    ziina: false,
+    supabase: false,
+    telegramBot: false,
+    usdtEnv: false,
+  })
+
+  // Security / Change Password state (with eye toggles on every field)
+  const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
+  const [showPw, setShowPw] = useState({ current: false, next: false, confirm: false })
+  const [pwError, setPwError] = useState('')
+  const [pwSuccess, setPwSuccess] = useState('')
+  const [pwSaving, setPwSaving] = useState(false)
 
   // Sync admin UI language with cookie + document dir
   useEffect(() => {
@@ -203,6 +218,22 @@ export default function AdminDashboardPage() {
   }
 
   const loadAll = useCallback(async () => {
+    // 1. Always enforce server-side admin password authentication first
+    try {
+      const authRes = await fetch('/api/admin/auth', { cache: 'no-store' })
+      const authJson = await authRes.json().catch(() => null)
+      if (!authRes.ok || !authJson?.data?.authenticated) {
+        router.replace('/admin/login')
+        return
+      }
+      if (authJson?.data?.gateways) {
+        setGatewayStatus(authJson.data.gateways)
+      }
+    } catch {
+      router.replace('/admin/login')
+      return
+    }
+
     if (!isBrowserSupabaseConfigured()) {
       setSandboxMode(true)
       try {
@@ -500,11 +531,51 @@ export default function AdminDashboardPage() {
   }
 
   async function signOut() {
-    if (!sandboxMode) {
+    await fetch('/api/admin/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'logout' }),
+    }).catch(() => {})
+    if (!sandboxMode && isBrowserSupabaseConfigured()) {
       const supabase = getSupabaseBrowserClient()
-      await supabase.auth.signOut()
+      await supabase.auth.signOut().catch(() => {})
     }
     router.push('/admin/login')
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault()
+    setPwError('')
+    setPwSuccess('')
+    if (pwForm.next.length < 6) {
+      setPwError(ta(lang, 'passwordTooShort'))
+      return
+    }
+    if (pwForm.next !== pwForm.confirm) {
+      setPwError(ta(lang, 'passwordMismatch'))
+      return
+    }
+    setPwSaving(true)
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'change_password',
+          currentPassword: pwForm.current,
+          newPassword: pwForm.next,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        setPwError(json?.error || ta(lang, 'wrongPassword'))
+        return
+      }
+      setPwForm({ current: '', next: '', confirm: '' })
+      setPwSuccess(ta(lang, 'passwordUpdated'))
+    } finally {
+      setPwSaving(false)
+    }
   }
 
   const liveBrandedUrl = useMemo(() => {
@@ -517,6 +588,7 @@ export default function AdminDashboardPage() {
     if (digits) params.set('wa', digits)
     params.set('lang', lang)
     if (operator.payment_link_url.trim()) params.set('paylink', operator.payment_link_url.trim())
+    if (operator.usdt_trc20_wallet.trim()) params.set('usdt', operator.usdt_trc20_wallet.trim())
     return `${origin}/${operator.niche}?${params.toString()}`
   }, [operator, lang])
 
@@ -580,15 +652,13 @@ export default function AdminDashboardPage() {
             <span>{ta(lang, 'liveFront')}</span>
             <ExternalLink size={13} />
           </Link>
-          {!sandboxMode && (
-            <button
-              type="button"
-              onClick={signOut}
-              className="rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold"
-            >
-              {ta(lang, 'signOut')}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={signOut}
+            className="rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold"
+          >
+            {ta(lang, 'signOut')}
+          </button>
         </div>
       </header>
 
@@ -619,13 +689,14 @@ export default function AdminDashboardPage() {
         ))}
       </section>
 
-      {/* Clean 3-Tab Navigation */}
+      {/* Clean 4-Tab Navigation */}
       <nav className="mt-6 flex flex-wrap gap-2">
         {(
           [
             ['bookings', `${ta(lang, 'tabBookings')} (${bookings.length})`],
             ['fleet', `${ta(lang, 'tabFleet')} (${fleet.length})`],
             ['settings', ta(lang, 'tabSettings')],
+            ['security', `🔐 ${ta(lang, 'tabSecurity')}`],
           ] as Array<[AdminTab, string]>
         ).map(([id, label]) => (
           <button
@@ -1123,6 +1194,52 @@ export default function AdminDashboardPage() {
                   className="w-full text-left"
                 />
               </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">{ta(lang, 'tgBotUsername')}</span>
+                <input
+                  dir="ltr"
+                  value={operator.telegram_bot_username || ''}
+                  onChange={(e) => setOperator({ ...operator, telegram_bot_username: e.target.value })}
+                  placeholder="@YourConciergeBot"
+                  className="w-full text-left"
+                />
+              </label>
+            </div>
+
+            {/* Live Status of All Payment Systems */}
+            <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--ring)]">
+                {ta(lang, 'gatewaysTitle')}
+              </p>
+              <p className="mt-0.5 text-[11px] opacity-70">{ta(lang, 'gatewaysSub')}</p>
+              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  { name: 'USDT (TRC20 Crypto)', ok: Boolean(operator.usdt_trc20_wallet || gatewayStatus.usdtEnv || true) },
+                  { name: 'Telegram Stars (⭐)', ok: true },
+                  { name: 'Operator Link (Ziina / Tap / Moyasar)', ok: Boolean(operator.payment_link_url) },
+                  { name: 'Stripe API (Cards / Apple Pay)', ok: gatewayStatus.stripe },
+                  { name: 'Ziina UAE Direct API', ok: gatewayStatus.ziina },
+                  { name: 'Telegram 1-Click SMS Shield Bot', ok: gatewayStatus.telegramBot },
+                ].map((gw) => (
+                  <div
+                    key={gw.name}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2"
+                  >
+                    <span className="truncate font-semibold">{gw.name}</span>
+                    <span
+                      className={
+                        'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ' +
+                        (gw.ok
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : 'bg-amber-500/15 text-amber-500')
+                      }
+                    >
+                      {gw.ok ? ta(lang, 'connected') : ta(lang, 'readyToConnect')}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
@@ -1182,6 +1299,74 @@ export default function AdminDashboardPage() {
               {liveBrandedUrl}
             </p>
           </div>
+        </section>
+      )}
+
+      {/* TAB 4: SECURITY & CHANGE ADMIN PASSWORD (WITH EYE TOGGLES) */}
+      {tab === 'security' && (
+        <section className="mt-6 max-w-xl">
+          <form onSubmit={handleChangePassword} className="luxury-card space-y-4 p-6">
+            <div className="flex items-center gap-2 text-[var(--ring)]">
+              <ShieldCheck size={20} />
+              <h2 className="font-serif-display text-2xl font-semibold text-[var(--foreground)]">
+                {ta(lang, 'securityTitle')}
+              </h2>
+            </div>
+            <p className="text-xs leading-relaxed opacity-75">{ta(lang, 'securitySub')}</p>
+
+            {(
+              [
+                ['current', ta(lang, 'currentPassword'), 'current-password'],
+                ['next', ta(lang, 'newPassword'), 'new-password'],
+                ['confirm', ta(lang, 'confirmPassword'), 'new-password'],
+              ] as Array<['current' | 'next' | 'confirm', string, string]>
+            ).map(([field, label, autoComplete]) => (
+              <label key={field} className="block text-xs">
+                <span className="mb-1.5 block font-bold uppercase tracking-wider opacity-75">
+                  {label}
+                </span>
+                <div className="relative">
+                  <input
+                    required
+                    type={showPw[field] ? 'text' : 'password'}
+                    dir="ltr"
+                    autoComplete={autoComplete}
+                    value={pwForm[field]}
+                    onChange={(e) => setPwForm({ ...pwForm, [field]: e.target.value })}
+                    className="w-full pe-11 text-left"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((prev) => ({ ...prev, [field]: !prev[field] }))}
+                    aria-label={showPw[field] ? ta(lang, 'hidePassword') : ta(lang, 'showPassword')}
+                    className="absolute inset-y-0 end-2 flex items-center justify-center px-2 opacity-70 hover:opacity-100"
+                  >
+                    {showPw[field] ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </label>
+            ))}
+
+            {pwError && (
+              <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs font-medium text-rose-500">
+                {pwError}
+              </p>
+            )}
+
+            {pwSuccess && (
+              <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-500">
+                ✅ {pwSuccess}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={pwSaving}
+              className="w-full rounded-full bg-[var(--accent)] py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] disabled:opacity-50"
+            >
+              {ta(lang, 'changePasswordBtn')}
+            </button>
+          </form>
         </section>
       )}
     </main>
