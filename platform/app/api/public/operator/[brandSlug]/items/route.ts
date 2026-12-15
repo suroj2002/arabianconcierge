@@ -8,6 +8,8 @@ import { formatPrice } from '@/lib/utils/price'
 import { getFallbackCatalog } from '@/lib/catalog-fallback'
 import type { Lang } from '@/lib/types/database'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { brandSlug: string } }

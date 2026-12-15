@@ -32,6 +32,8 @@ const receiptSchema = z.object({
   aiChatSummary: z.string().max(1500).optional(),
 })
 
+export const dynamic = 'force-dynamic'
+
 export async function POST(request: NextRequest) {
   try {
     const ip = headers().get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'

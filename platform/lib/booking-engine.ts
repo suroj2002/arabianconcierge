@@ -138,22 +138,56 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     const effectivePaymentLink = input.paymentLinkUrl || op.payment_link_url || null
     const operatorMode: OperatorPaymentMode = op.payment_mode || 'sandbox'
 
-    let resolvedMode: 'stripe' | 'ziina' | 'payment_link' | 'sandbox' = 'sandbox'
+    const stripeOn = isStripeConfigured()
+    const ziinaOn = isZiinaConfigured()
+
+    // Payment resolution (selling-safe: never fake-confirm a deposit the client asked to pay online):
+    //  - explicit sandbox request -> sandbox (UI never sends this; API tests/admin pitch only)
+    //  - client chose "pay online" -> operator's configured gateway, else any configured
+    //    gateway (Ziina first for UAE local rails), else operator payment link, else 503
+    //  - client chose payment link -> payment_link when a link exists
+    //  - no choice -> operator mode, then any configured gateway, then link, sandbox last
+    let resolvedMode: 'stripe' | 'ziina' | 'payment_link' | 'sandbox' | null = null
     if (input.paymentChoice === 'sandbox_test') {
       resolvedMode = 'sandbox'
+    } else if (input.paymentChoice === 'deposit_online') {
+      if (operatorMode === 'ziina' && ziinaOn) resolvedMode = 'ziina'
+      else if (operatorMode === 'stripe' && stripeOn) resolvedMode = 'stripe'
+      else if (ziinaOn) resolvedMode = 'ziina'
+      else if (stripeOn) resolvedMode = 'stripe'
+      else if (effectivePaymentLink) resolvedMode = 'payment_link'
     } else if (input.paymentChoice === 'payment_link_hold' && effectivePaymentLink) {
       resolvedMode = 'payment_link'
-    } else if (operatorMode === 'ziina' && isZiinaConfigured()) {
+    } else if (operatorMode === 'ziina' && ziinaOn) {
       resolvedMode = 'ziina'
-    } else if (operatorMode === 'stripe' && isStripeConfigured()) {
+    } else if (operatorMode === 'stripe' && stripeOn) {
       resolvedMode = 'stripe'
-    } else if ((operatorMode === 'payment_link' || effectivePaymentLink) && effectivePaymentLink) {
+    } else if (operatorMode === 'payment_link' && effectivePaymentLink) {
       resolvedMode = 'payment_link'
-    } else if (isStripeConfigured()) {
+    } else if (ziinaOn) {
+      resolvedMode = 'ziina'
+    } else if (stripeOn) {
       resolvedMode = 'stripe'
+    } else if (effectivePaymentLink) {
+      resolvedMode = 'payment_link'
+    } else if (operatorMode === 'sandbox') {
+      resolvedMode = 'sandbox'
+    }
+
+    if (!resolvedMode) {
+      return {
+        status: 503,
+        payload: {
+          success: false,
+          code: 'PAYMENT_NOT_CONFIGURED',
+          error: 'Online payment is not configured for this operator yet. Please continue on WhatsApp.',
+          data: { fallbackPaymentLinkUrl: effectivePaymentLink },
+        },
+      }
     }
 
     const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
+    const gatewayHoldExpiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString()
     const initialStatus =
       resolvedMode === 'payment_link'
         ? 'awaiting_verification'
@@ -183,7 +217,12 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
         payment_status: initialStatus,
         payment_type: 'deposit',
         payment_method: resolvedMode,
-        hold_expires_at: resolvedMode === 'payment_link' ? holdExpiresAt : null,
+        hold_expires_at:
+          resolvedMode === 'payment_link'
+            ? holdExpiresAt
+            : resolvedMode === 'stripe' || resolvedMode === 'ziina'
+            ? gatewayHoldExpiresAt
+            : null,
         confirmed_by_operator: resolvedMode === 'sandbox',
         confirmed_at: resolvedMode === 'sandbox' ? new Date().toISOString() : null,
         metadata: {
@@ -234,17 +273,41 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
         },
       })
 
+      // If the gateway call fails, never leave an orphan 'pending' booking:
+      // mark it failed and tell the client to use the operator payment link / WhatsApp instead.
+      const failGateway = async () => {
+        await supabase
+          .from('bookings')
+          .update({ payment_status: 'failed', updated_at: new Date().toISOString() })
+          .eq('id', booking.id)
+        return {
+          status: 502,
+          payload: {
+            success: false,
+            code: 'PAYMENT_GATEWAY_UNAVAILABLE',
+            error: 'Payment provider is temporarily unavailable. Please use the operator payment link or WhatsApp.',
+            data: { fallbackPaymentLinkUrl: effectivePaymentLink, bookingId: booking.id, refCode },
+          },
+        }
+      }
+
       if (resolvedMode === 'ziina') {
         const successUrl = `${ctx.origin}/booking/success?provider=ziina&booking_id=${booking.id}`
         const cancelUrl = `${ctx.origin}/booking/cancel?booking_id=${booking.id}`
-        const ziinaIntent = await createZiinaPaymentIntent({
-          bookingId: booking.id,
-          itemName: item.name,
-          amountCents: priceCalc.depositCents,
-          currency,
-          successUrl,
-          cancelUrl,
-        })
+        let ziinaIntent: Awaited<ReturnType<typeof createZiinaPaymentIntent>>
+        try {
+          ziinaIntent = await createZiinaPaymentIntent({
+            bookingId: booking.id,
+            itemName: item.name,
+            amountCents: priceCalc.depositCents,
+            currency,
+            successUrl,
+            cancelUrl,
+          })
+        } catch (gatewayErr) {
+          console.error('Ziina intent creation failed:', gatewayErr)
+          return failGateway()
+        }
 
         await supabase
           .from('bookings')
@@ -253,6 +316,21 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
             stripe_checkout_url: ziinaIntent.redirectUrl,
           })
           .eq('id', booking.id)
+
+        // 30-min hold block so a second client cannot pay for the same slot during checkout.
+        // confirm_booking_payment (webhook) upgrades this hold to a permanent 'booked' block.
+        await supabase.from('availability_blocks').insert({
+          item_id: input.itemId,
+          unit_index: 0,
+          start_date: input.startDate,
+          end_date: input.endDate,
+          start_time: input.startTime,
+          end_time: input.startTime,
+          reason: 'hold',
+          booking_id: booking.id,
+          expires_at: gatewayHoldExpiresAt,
+          notes: '30-min online checkout hold (Ziina)',
+        })
 
         return {
           status: 200,
@@ -276,19 +354,25 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
       const successUrl = `${ctx.origin}/booking/success?session_id={CHECKOUT_SESSION_ID}&booking_id=${booking.id}`
       const cancelUrl = `${ctx.origin}/booking/cancel?booking_id=${booking.id}`
 
-      const session = await createBookingCheckoutSession({
-        bookingId: booking.id,
-        operatorId: item.operator_id,
-        itemName: item.name,
-        itemDescription: `${item.name} · ${input.startDate} ${input.startTime} · ${input.durationValue}`,
-        amountCents: priceCalc.depositCents,
-        currency,
-        successUrl,
-        cancelUrl,
-        customerEmail: input.customerEmail || undefined,
-        stripeAccountId: op.stripe_account_id || undefined,
-        applicationFeePercent: op.commission_rate ? Number(op.commission_rate) * 100 : 0,
-      })
+      let session: Awaited<ReturnType<typeof createBookingCheckoutSession>>
+      try {
+        session = await createBookingCheckoutSession({
+          bookingId: booking.id,
+          operatorId: item.operator_id,
+          itemName: item.name,
+          itemDescription: `${item.name} · ${input.startDate} ${input.startTime} · ${input.durationValue}`,
+          amountCents: priceCalc.depositCents,
+          currency,
+          successUrl,
+          cancelUrl,
+          customerEmail: input.customerEmail || undefined,
+          stripeAccountId: op.stripe_account_id || undefined,
+          applicationFeePercent: op.commission_rate ? Number(op.commission_rate) * 100 : 0,
+        })
+      } catch (gatewayErr) {
+        console.error('Stripe checkout creation failed:', gatewayErr)
+        return failGateway()
+      }
 
       await supabase
         .from('bookings')
@@ -297,6 +381,20 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
           stripe_checkout_url: session.url,
         })
         .eq('id', booking.id)
+
+      // 30-min hold block so a second client cannot pay for the same slot during checkout.
+      await supabase.from('availability_blocks').insert({
+        item_id: input.itemId,
+        unit_index: 0,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        start_time: input.startTime,
+        end_time: input.startTime,
+        reason: 'hold',
+        booking_id: booking.id,
+        expires_at: gatewayHoldExpiresAt,
+        notes: '30-min online checkout hold (Stripe)',
+      })
 
       return {
         status: 200,
@@ -487,8 +585,7 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
   const brandName = input.brandName || niche.defaultBrand
   const waDigits = (input.operatorWhatsApp || market.defaultWhatsApp).replace(/\D/g, '')
   const variantText = input.variantLabel ? ` (${input.variantLabel})` : ''
-  const defaultBrandSlug = brandName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'arabianconcierge'
-  const effectivePayLink = input.paymentLinkUrl || `https://pay.ziina.com/${defaultBrandSlug}`
+  const effectivePayLink = input.paymentLinkUrl || null
 
   // Build complete localized WhatsApp summary with client inputs, color/unit, receipt, and AI chat history
   const waLines = [
@@ -515,38 +612,74 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
 
   const fullWhatsappUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(waLines.join('\n'))}`
 
-  // If Stripe is configured and user selected online card deposit, create real Stripe Checkout
-  if (input.paymentChoice === 'deposit_online' && isStripeConfigured()) {
-    const successUrl = `${ctx.origin}/booking/success?session_id={CHECKOUT_SESSION_ID}&booking_id=${bookingId}`
-    const cancelUrl = `${ctx.origin}/booking/cancel?booking_id=${bookingId}`
+  // If the client chose "pay online now", create a real hosted checkout (Stripe, else Ziina).
+  // Any gateway failure falls through to the payment-link hold flow below instead of erroring.
+  if (input.paymentChoice === 'deposit_online') {
+    try {
+      const successUrl = `${ctx.origin}/booking/success?session_id={CHECKOUT_SESSION_ID}&booking_id=${bookingId}`
+      const cancelUrl = `${ctx.origin}/booking/cancel?booking_id=${bookingId}`
 
-    const session = await createBookingCheckoutSession({
-      bookingId,
-      operatorId: 'live-pitch',
-      itemName: `${item.name}${variantText}`,
-      itemDescription: `${brandName} · ${input.startDate} ${input.startTime} · ${durationOption.label.en}`,
-      amountCents: priceCalc.depositCents,
-      currency: market.currency,
-      successUrl,
-      cancelUrl,
-      customerEmail: input.customerEmail || undefined,
-    })
-
-    return {
-      status: 200,
-      payload: {
-        success: true,
-        data: {
-          mode: 'redirect',
-          provider: 'stripe',
-          url: session.url,
-          checkoutUrl: session.url,
+      if (isStripeConfigured()) {
+        const session = await createBookingCheckoutSession({
           bookingId,
-          refCode,
-          sessionId: session.id,
-          priceCalculation: priceCalc.formatted,
-        },
-      },
+          operatorId: 'live-pitch',
+          itemName: `${item.name}${variantText}`,
+          itemDescription: `${brandName} · ${input.startDate} ${input.startTime} · ${durationOption.label.en}`,
+          amountCents: priceCalc.depositCents,
+          currency: market.currency,
+          successUrl,
+          cancelUrl,
+          customerEmail: input.customerEmail || undefined,
+        })
+
+        return {
+          status: 200,
+          payload: {
+            success: true,
+            data: {
+              mode: 'redirect',
+              provider: 'stripe',
+              url: session.url,
+              checkoutUrl: session.url,
+              bookingId,
+              refCode,
+              sessionId: session.id,
+              priceCalculation: priceCalc.formatted,
+            },
+          },
+        }
+      }
+
+      if (isZiinaConfigured()) {
+        const ziinaSuccessUrl = `${ctx.origin}/booking/success?provider=ziina&booking_id=${bookingId}`
+        const ziinaIntent = await createZiinaPaymentIntent({
+          bookingId,
+          itemName: `${item.name}${variantText}`,
+          amountCents: priceCalc.depositCents,
+          currency: market.currency,
+          successUrl: ziinaSuccessUrl,
+          cancelUrl,
+        })
+
+        return {
+          status: 200,
+          payload: {
+            success: true,
+            data: {
+              mode: 'redirect',
+              provider: 'ziina',
+              url: ziinaIntent.redirectUrl,
+              checkoutUrl: ziinaIntent.redirectUrl,
+              bookingId,
+              refCode,
+              sessionId: ziinaIntent.id,
+              priceCalculation: priceCalc.formatted,
+            },
+          },
+        }
+      }
+    } catch (gatewayErr) {
+      console.error('Online checkout creation failed (fallback path), falling back to payment link:', gatewayErr)
     }
   }
 

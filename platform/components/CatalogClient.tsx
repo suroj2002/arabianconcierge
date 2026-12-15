@@ -19,6 +19,10 @@ interface CatalogClientProps {
   operatorWhatsApp: string
   operatorId?: string
   paymentLinkUrl?: string | null
+  usdtWallet?: string | null
+  telegramBotUsername?: string | null
+  /** Server-detected online gateway availability (no keys exposed). Drives the card/Ziina option in BookingModal. */
+  onlinePayments?: { stripeEnabled: boolean; ziinaEnabled: boolean }
   isBespokeBrandView: boolean
   /** True when rendering fallback demo fleet (no DB operator items). UI must label it as demo and must not show fake ratings/claims. */
   isDemoCatalog?: boolean
@@ -59,6 +63,9 @@ export default function CatalogClient({
   operatorWhatsApp,
   operatorId,
   paymentLinkUrl,
+  usdtWallet,
+  telegramBotUsername,
+  onlinePayments,
   isBespokeBrandView,
   isDemoCatalog = false,
   showSetupInitial,
@@ -500,6 +507,9 @@ export default function CatalogClient({
           operatorWhatsApp={waDigits}
           operatorId={operatorId}
           paymentLinkUrl={paymentLinkUrl}
+          usdtWallet={usdtWallet}
+          telegramBotUsername={telegramBotUsername}
+          onlinePayments={onlinePayments}
           market={market}
           niche={niche}
           aiChatHistory={aiMessages}

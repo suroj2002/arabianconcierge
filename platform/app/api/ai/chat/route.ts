@@ -27,6 +27,8 @@ interface NormalizedCatalogItem {
   variantsSummary?: string
 }
 
+export const dynamic = 'force-dynamic'
+
 export async function POST(request: NextRequest) {
   const startTime = Date.now()
 

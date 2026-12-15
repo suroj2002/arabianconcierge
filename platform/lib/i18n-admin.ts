@@ -73,6 +73,10 @@ export const ADMIN_UI = {
     yourLiveLink: 'Your Branded Live Booking Link',
     copyLink: 'Copy Link',
     copied: 'Copied!',
+    refundDeposit: 'Refund Deposit',
+    refundConfirm: 'Refund this booking payment and release the slot?',
+    connectStripe: 'Connect Stripe Account',
+    connectStripeSub: 'Deposits settle directly to your connected Stripe account (minus platform commission).',
   },
   ru: {
     eyebrow: 'Панель управления оператора · Защита от фейков',
@@ -146,6 +150,10 @@ export const ADMIN_UI = {
     yourLiveLink: 'Ваша брендированная ссылка на сайт',
     copyLink: 'Копировать',
     copied: 'Скопировано!',
+    refundDeposit: 'Вернуть депозит',
+    refundConfirm: 'Вернуть оплату по этой брони и освободить слот?',
+    connectStripe: 'Подключить Stripe аккаунт',
+    connectStripeSub: 'Депозиты поступают прямо на ваш подключённый Stripe аккаунт (за вычетом комиссии платформы).',
   },
   ar: {
     eyebrow: 'لوحة تحكم المشغّل · درع التحقق البنكي',
@@ -219,6 +227,10 @@ export const ADMIN_UI = {
     yourLiveLink: 'رابط الحجز المباشر الخاص بعلامتك',
     copyLink: 'نسخ الرابط',
     copied: 'تم النسخ!',
+    refundDeposit: 'استرداد العربون',
+    refundConfirm: 'استرداد مدفوعات هذا الحجز وتحرير الموعد؟',
+    connectStripe: 'ربط حساب Stripe',
+    connectStripeSub: 'تصل المبالغ مباشرة إلى حساب Stripe المرتبط (بعد خصم عمولة المنصة).',
   },
 } as const
 

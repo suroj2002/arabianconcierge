@@ -4,6 +4,14 @@ import { useMemo, useState } from 'react'
 import { Check, Copy, ExternalLink, X } from 'lucide-react'
 import type { Lang, MarketId, NicheId } from '@/lib/types/database'
 
+const CITY_LABEL: Record<MarketId, string> = {
+  dubai: 'Dubai',
+  riyadh: 'Riyadh',
+  jeddah: 'Jeddah',
+  doha: 'Doha',
+  muscat: 'Muscat',
+}
+
 export default function SetupGeneratorModal({ onClose }: { onClose: () => void }) {
   const [market, setMarket] = useState<MarketId>('dubai')
   const [niche, setNiche] = useState<NicheId>('yacht')
@@ -25,17 +33,9 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
     return `${origin}/${niche}?${params.toString()}`
   }, [market, niche, lang, brand, wa, paylink])
 
-  const cityLabel: Record<MarketId, string> = {
-    dubai: 'Dubai',
-    riyadh: 'Riyadh',
-    jeddah: 'Jeddah',
-    doha: 'Doha',
-    muscat: 'Muscat',
-  }
-
   const step1Message = useMemo(() => {
     const b = brand.trim() || 'your team'
-    const c = cityLabel[market]
+    const c = CITY_LABEL[market]
     if (lang === 'ru') {
       return `Здравствуйте! Увидел ${b} в ${c}. Собрали для вас живую систему мгновенной фиксации слотов (депозит 20% + AI-консьерж 24/7, который отсеивает пустые вопросы и не теряет ночных клиентов). Можно скину персональную ссылку для теста прямо сюда?`
     }

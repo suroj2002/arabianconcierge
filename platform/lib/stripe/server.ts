@@ -106,7 +106,35 @@ export async function createBookingCheckoutSession(params: {
     }
   }
 
-  return stripe.checkout.sessions.create(sessionParams)
+  return stripe.checkout.sessions.create(sessionParams, {
+    idempotencyKey: `booking_${bookingId}`,
+  })
+}
+
+/** Public-safe payment availability flags (never exposes keys). Used to show/hide online card options in the UI. */
+export function getPublicPaymentConfig(): { stripeEnabled: boolean; ziinaEnabled: boolean } {
+  return {
+    stripeEnabled: isStripeConfigured(),
+    ziinaEnabled: isZiinaConfigured(),
+  }
+}
+
+/** Refund a Stripe PaymentIntent (deposit or full). Idempotent per booking. */
+export async function refundStripePayment(params: {
+  bookingId: string
+  paymentIntentId: string
+  amountCents?: number
+  reason?: 'requested_by_customer' | 'fraudulent' | 'duplicate'
+}): Promise<Stripe.Refund> {
+  return stripe.refunds.create(
+    {
+      payment_intent: params.paymentIntentId,
+      ...(params.amountCents ? { amount: Math.round(params.amountCents) } : {}),
+      reason: params.reason || 'requested_by_customer',
+      metadata: { booking_id: params.bookingId },
+    },
+    { idempotencyKey: `refund_${params.bookingId}` }
+  )
 }
 
 // Ziina UAE Hosted Payment Intent (Direct to Operator's UAE Bank Account)
@@ -132,7 +160,14 @@ export async function createZiinaPaymentIntent(params: {
       message: `${params.itemName} — 20% Reservation Lock (#${params.bookingId.slice(0, 8)})`,
       success_url: params.successUrl,
       cancel_url: params.cancelUrl,
+      failure_url: params.cancelUrl,
       test: token.includes('test') || process.env.ZIINA_TEST_MODE === 'true',
+      // operation_id is Ziina's client-generated idempotency key. We use the booking UUID,
+      // so the webhook can always correlate a paid intent back to its booking even if the
+      // DB update of stripe_session_id raced with the webhook delivery.
+      operation_id: params.bookingId,
+      // Intent expires in 30 minutes (Unix ms, per Ziina docs).
+      expiry: String(Date.now() + 30 * 60 * 1000),
     }),
   })
 
@@ -141,10 +176,15 @@ export async function createZiinaPaymentIntent(params: {
     throw new Error(`Ziina API failed: ${errText}`)
   }
 
-  const data = await res.json()
+  const raw = await res.json()
+  const data = raw?.data && typeof raw.data === 'object' ? raw.data : raw
+  const redirectUrl = data?.redirect_url || data?.embedded_url
+  if (!data?.id || !redirectUrl) {
+    throw new Error('Ziina API failed: missing redirect_url in response')
+  }
   return {
     id: data.id,
-    redirectUrl: data.redirect_url,
+    redirectUrl,
   }
 }
 

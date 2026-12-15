@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { stripe, isStripeConfigured } from '@/lib/stripe/server'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams

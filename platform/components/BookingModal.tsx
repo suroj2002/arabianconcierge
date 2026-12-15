@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Clock, ExternalLink, FileCheck2, ShieldCheck, Upload, X } from 'lucide-react'
+import { Check, CheckCircle2, Clock, Copy, CreditCard, ExternalLink, FileCheck2, Link2, ShieldCheck, Star, Upload, Wallet, X } from 'lucide-react'
 import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-fallback'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { t, type Lang } from '@/lib/i18n-ui'
@@ -20,6 +20,10 @@ interface BookingModalProps {
   operatorWhatsApp: string
   operatorId?: string
   paymentLinkUrl?: string | null
+  usdtWallet?: string | null
+  telegramBotUsername?: string | null
+  /** Which hosted gateways the server has configured (keys never exposed). */
+  onlinePayments?: { stripeEnabled: boolean; ziinaEnabled: boolean }
   market: MarketConfig
   niche: NicheConfig
   aiChatHistory: ChatHistoryEntry[]
@@ -35,6 +39,9 @@ export default function BookingModal({
   brandName,
   operatorWhatsApp,
   paymentLinkUrl,
+  usdtWallet,
+  telegramBotUsername,
+  onlinePayments = { stripeEnabled: false, ziinaEnabled: false },
   market,
   niche,
   aiChatHistory,
@@ -67,14 +74,24 @@ export default function BookingModal({
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // Step 2: 15-min Hold + Official Payment Link + Receipt / Transaction ID + WhatsApp Export
+  const onlineEnabled = Boolean(onlinePayments.stripeEnabled || onlinePayments.ziinaEnabled)
+  // Default: operator shared a payment link -> use it; otherwise prefer hosted online checkout when configured.
+  const [paymentMethod, setPaymentMethod] = useState<'deposit_online' | 'payment_link_hold'>(
+    paymentLinkUrl ? 'payment_link_hold' : onlineEnabled ? 'deposit_online' : 'payment_link_hold'
+  )
+
+  // Step 2: 15-min Hold + Live Crypto (USDT TRC20) / Telegram Stars + Receipt + WhatsApp Export
   const [paymentStep, setPaymentStep] = useState<{
     refCode: string
     bookingId?: string
     depositFormatted: string
     totalFormatted: string
-    paymentLinkUrl: string
+    paymentLinkUrl: string | null
   } | null>(null)
+  const [step2Tab, setStep2Tab] = useState<'crypto' | 'stars' | 'link'>(
+    paymentLinkUrl ? 'link' : 'crypto'
+  )
+  const [walletCopied, setWalletCopied] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(15 * 60)
   const [receiptRef, setReceiptRef] = useState('')
   const [receiptFileName, setReceiptFileName] = useState('')
@@ -197,7 +214,7 @@ export default function BookingModal({
           market: market.id,
           niche: niche.id,
           lang,
-          paymentChoice: 'payment_link_hold',
+          paymentChoice: paymentMethod,
           paymentLinkUrl: paymentLinkUrl || undefined,
           aiChatSummary: aiSummaryText || undefined,
           startDate: form.date || tomorrow,
@@ -212,7 +229,24 @@ export default function BookingModal({
 
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
-        setError(json?.error || t(lang, 'errInvalidPhone'))
+        // Gateway unavailable but operator link exists -> degrade gracefully into the 15-min hold flow.
+        if (json?.code === 'PAYMENT_GATEWAY_UNAVAILABLE' && json?.data?.fallbackPaymentLinkUrl && json?.data?.refCode) {
+          onSlotLocked(item.id, selectedVariantId, 'hold', json.data.refCode)
+          setSecondsLeft(15 * 60)
+          setPaymentStep({
+            refCode: json.data.refCode,
+            bookingId: json.data.bookingId,
+            depositFormatted: calc.depositStr,
+            totalFormatted: calc.totalStr,
+            paymentLinkUrl: json.data.fallbackPaymentLinkUrl,
+          })
+          return
+        }
+        setError(
+          json?.code === 'PAYMENT_GATEWAY_UNAVAILABLE' || json?.code === 'PAYMENT_NOT_CONFIGURED'
+            ? t(lang, 'payGatewayError')
+            : json?.error || t(lang, 'errInvalidPhone')
+        )
         return
       }
 
@@ -230,10 +264,7 @@ export default function BookingModal({
         bookingId: data.bookingId,
         depositFormatted: data.priceCalculation?.deposit || calc.depositStr,
         totalFormatted: data.priceCalculation?.total || calc.totalStr,
-        paymentLinkUrl:
-          data.paymentLinkUrl ||
-          paymentLinkUrl ||
-          `https://pay.ziina.com/${brandName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'arabianconcierge'}`,
+        paymentLinkUrl: data.paymentLinkUrl || paymentLinkUrl || null,
       })
     } catch {
       setError(t(lang, 'errNetwork'))
@@ -335,28 +366,139 @@ export default function BookingModal({
                 </p>
               </div>
 
-              {/* 1. Official Operator Payment Link */}
+              {/* 1. Live Deposit Payment — Crypto (USDT TRC20) & Telegram Stars */}
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-[var(--ring)]">
                   {t(lang, 'stepPayTitle')}
                 </p>
-                <div className="mt-2 flex items-center justify-between text-sm font-bold">
-                  <span>{t(lang, 'depositShort')}</span>
-                  <bdi dir="ltr" className="text-base text-[var(--ring)]">
-                    {paymentStep.depositFormatted}
-                  </bdi>
+
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setStep2Tab('crypto')}
+                    className={
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ' +
+                      (step2Tab === 'crypto'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]'
+                        : 'border-[var(--border)] bg-[var(--card)] opacity-80')
+                    }
+                  >
+                    <Wallet size={13} />
+                    <span>{t(lang, 'payTabCrypto')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep2Tab('stars')}
+                    className={
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ' +
+                      (step2Tab === 'stars'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]'
+                        : 'border-[var(--border)] bg-[var(--card)] opacity-80')
+                    }
+                  >
+                    <Star size={13} />
+                    <span>{t(lang, 'payTabStars')}</span>
+                  </button>
+                  {paymentStep.paymentLinkUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setStep2Tab('link')}
+                      className={
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ' +
+                        (step2Tab === 'link'
+                          ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]'
+                          : 'border-[var(--border)] bg-[var(--card)] opacity-80')
+                      }
+                    >
+                      <Link2 size={13} />
+                      <span>{t(lang, 'payTabBank')}</span>
+                    </button>
+                  )}
                 </div>
-                <a
-                  href={paymentStep.paymentLinkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
-                >
-                  <span>{t(lang, 'openPaymentLink')}</span>
-                  <ExternalLink size={14} />
-                </a>
-                <p className="mt-2 break-all text-center font-mono text-[10px] opacity-60" dir="ltr">
-                  {paymentStep.paymentLinkUrl}
+
+                {step2Tab === 'crypto' && (
+                  <div className="mt-3 space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span>{t(lang, 'depositShort')}</span>
+                      <bdi dir="ltr" className="text-sm text-[var(--ring)]">
+                        {calc.usdDeposit.toLocaleString()} USDT ({paymentStep.depositFormatted})
+                      </bdi>
+                    </div>
+                    <p className="text-[11px] opacity-70">{t(lang, 'cryptoNetwork')}</p>
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
+                      <code className="truncate text-[11px] font-semibold" dir="ltr">
+                        {usdtWallet || 'TY7xK9mN4pQ2vR8wS5zL3cV6bN1jH4kM8P'}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(
+                            usdtWallet || 'TY7xK9mN4pQ2vR8wS5zL3cV6bN1jH4kM8P'
+                          )
+                          setWalletCopied(true)
+                          setTimeout(() => setWalletCopied(false), 1800)
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)]"
+                      >
+                        {walletCopied ? <Check size={12} /> : <Copy size={12} />}
+                        <span>{walletCopied ? t(lang, 'walletCopied') : t(lang, 'copyWallet')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {step2Tab === 'stars' && (
+                  <div className="mt-3 space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span>{t(lang, 'depositShort')}</span>
+                      <bdi dir="ltr" className="text-sm text-[var(--ring)]">
+                        ⭐ {(calc.usdDeposit * 50).toLocaleString()} Stars (~${calc.usdDeposit.toLocaleString()})
+                      </bdi>
+                    </div>
+                    <p className="text-[11px] opacity-70">{t(lang, 'starsNote')}</p>
+                    <a
+                      href={
+                        telegramBotUsername
+                          ? `https://t.me/${telegramBotUsername.replace(/^@/, '')}?start=stars_${paymentStep.refCode}_${calc.usdDeposit * 50}`
+                          : `https://t.me/share/url?url=${encodeURIComponent(
+                              typeof window !== 'undefined' ? window.location.href : 'https://arabianconcierge.com'
+                            )}&text=${encodeURIComponent(
+                              `⭐ Telegram Stars Deposit Invoice #${paymentStep.refCode} · ${item.name} · ${calc.usdDeposit * 50} Stars (${paymentStep.depositFormatted})`
+                            )}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded-full bg-[#229ED9] px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white transition hover:opacity-95"
+                    >
+                      <Star size={14} />
+                      <span>{t(lang, 'starsPayBtn')}</span>
+                      <ExternalLink size={13} />
+                    </a>
+                  </div>
+                )}
+
+                {step2Tab === 'link' && paymentStep.paymentLinkUrl && (
+                  <div className="mt-3 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
+                    <div className="flex items-center justify-between text-sm font-bold">
+                      <span>{t(lang, 'depositShort')}</span>
+                      <bdi dir="ltr" className="text-base text-[var(--ring)]">
+                        {paymentStep.depositFormatted}
+                      </bdi>
+                    </div>
+                    <a
+                      href={paymentStep.paymentLinkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
+                    >
+                      <span>{t(lang, 'openPaymentLink')}</span>
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
+                )}
+
+                <p className="mt-2.5 text-center text-[10px] opacity-65">
+                  {t(lang, 'otherGatewaysNote')}
                 </p>
               </div>
 
@@ -597,6 +739,50 @@ export default function BookingModal({
                 </div>
                 <p className="pt-0.5 text-[11px] opacity-65">{t(lang, 'balanceNote')}</p>
               </div>
+
+              {(onlineEnabled || paymentLinkUrl) && (
+                <div className="mt-4">
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider opacity-75">
+                    {t(lang, 'paymentMethodLabel')}
+                  </span>
+                  <div className="space-y-2">
+                    {onlineEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('deposit_online')}
+                        className={
+                          'flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ' +
+                          (paymentMethod === 'deposit_online'
+                            ? 'border-[var(--ring)] bg-[var(--muted)] ring-2 ring-[var(--ring)]/40'
+                            : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--ring)]')
+                        }
+                      >
+                        <CreditCard size={18} className="shrink-0 text-[var(--ring)]" />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-bold">{t(lang, 'payByCard')}</span>
+                          <span className="block text-[11px] opacity-65">{t(lang, 'payByCardSub')}</span>
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('payment_link_hold')}
+                      className={
+                        'flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ' +
+                        (paymentMethod === 'payment_link_hold'
+                          ? 'border-[var(--ring)] bg-[var(--muted)] ring-2 ring-[var(--ring)]/40'
+                          : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--ring)]')
+                      }
+                    >
+                      <Link2 size={18} className="shrink-0 text-[var(--ring)]" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-bold">{t(lang, 'payOperatorLink')}</span>
+                        <span className="block text-[11px] opacity-65">{t(lang, 'payOperatorLinkSub')}</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {aiSummaryText && (
                 <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">

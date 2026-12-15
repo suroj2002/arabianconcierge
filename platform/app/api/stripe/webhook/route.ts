@@ -9,6 +9,8 @@ import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase
 import { verifyWebhookSignature } from '@/lib/stripe/server'
 import { sendTelegramNotification } from '@/lib/telegram/server'
 
+export const dynamic = 'force-dynamic'
+
 export async function POST(request: NextRequest) {
   const body = await request.text()
   const signature = headers().get('stripe-signature')
@@ -34,9 +36,15 @@ export async function POST(request: NextRequest) {
 
   try {
     switch (event.type) {
-      case 'checkout.session.completed': {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as Stripe.Checkout.Session
         await handleCheckoutSessionCompleted(supabase, session)
+        break
+      }
+      case 'checkout.session.expired': {
+        const session = event.data.object as Stripe.Checkout.Session
+        await handleCheckoutSessionExpired(supabase, session)
         break
       }
       case 'payment_intent.succeeded': {
@@ -75,7 +83,7 @@ async function handleCheckoutSessionCompleted(
 
   const { data: existingBooking } = await supabase
     .from('bookings')
-    .select('payment_status')
+    .select('payment_status, deposit_cents, total_cents, currency')
     .eq('id', bookingId)
     .single()
 
@@ -84,8 +92,40 @@ async function handleCheckoutSessionCompleted(
     return
   }
 
+  // Async payment methods can complete a session before funds settle:
+  // only confirm when Stripe reports the session paid. The later
+  // payment_intent.succeeded event confirms async deposits (handler below).
+  if (session.payment_status && session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') {
+    return
+  }
+
+  // Verify the charged amount/currency match the booking before locking anything.
+  // A mismatch means tampering or a stale session — audit it, do NOT confirm, wait for manual review.
+  const expectedCents = paymentType === 'full' ? existingBooking.total_cents : existingBooking.deposit_cents
+  const chargedCents = session.amount_total ?? 0
+  const chargedCurrency = (session.currency || '').toUpperCase()
+  const expectedCurrency = String(existingBooking.currency || '').toUpperCase()
+  if (expectedCents && chargedCents && chargedCents !== expectedCents) {
+    console.error(`Stripe amount mismatch booking=${bookingId} expected=${expectedCents} charged=${chargedCents} ${chargedCurrency}`)
+    await supabase.from('audit_logs').insert({
+      booking_id: bookingId,
+      action: 'payment_amount_mismatch',
+      new_data: { provider: 'stripe', expected_cents: expectedCents, charged_cents: chargedCents, charged_currency: chargedCurrency, expected_currency: expectedCurrency },
+    })
+    return
+  }
+  if (expectedCurrency && chargedCurrency && chargedCurrency !== expectedCurrency) {
+    console.error(`Stripe currency mismatch booking=${bookingId} expected=${expectedCurrency} charged=${chargedCurrency}`)
+    await supabase.from('audit_logs').insert({
+      booking_id: bookingId,
+      action: 'payment_currency_mismatch',
+      new_data: { provider: 'stripe', expected_cents: expectedCents, charged_cents: chargedCents, charged_currency: chargedCurrency, expected_currency: expectedCurrency },
+    })
+    return
+  }
+
   const paymentIntentId = String(session.payment_intent || session.id)
-  const amountCents = session.amount_total ?? 0
+  const amountCents = chargedCents
 
   const { error } = await supabase.rpc('confirm_booking_payment', {
     p_booking_id: bookingId,
@@ -99,6 +139,14 @@ async function handleCheckoutSessionCompleted(
     throw error
   }
 
+  await notifyBookingConfirmed(supabase, bookingId, paymentType)
+}
+
+async function notifyBookingConfirmed(
+  supabase: ReturnType<typeof createServiceClient>,
+  bookingId: string,
+  paymentType: 'deposit' | 'full'
+) {
   const { data: booking } = await supabase
     .from('bookings')
     .select(`
@@ -136,6 +184,30 @@ async function handleCheckoutSessionCompleted(
   }
 }
 
+async function handleCheckoutSessionExpired(
+  supabase: ReturnType<typeof createServiceClient>,
+  session: Stripe.Checkout.Session
+) {
+  const bookingId = session.metadata?.booking_id
+  if (!bookingId) return
+
+  const { data: booking } = await supabase
+    .from('bookings')
+    .select('payment_status, operator_id')
+    .eq('id', bookingId)
+    .single()
+
+  // Only release still-pending checkouts; a paid booking must never be touched here.
+  if (!booking || booking.payment_status !== 'pending') return
+
+  const { error } = await supabase.rpc('cancel_booking', {
+    p_booking_id: bookingId,
+    p_reason: 'Stripe checkout session expired',
+    p_operator_id: booking.operator_id,
+  })
+  if (error) console.error('Failed to release expired Stripe checkout:', error)
+}
+
 async function handlePaymentIntentSucceeded(
   supabase: ReturnType<typeof createServiceClient>,
   paymentIntent: Stripe.PaymentIntent
@@ -154,6 +226,32 @@ async function handlePaymentIntentSucceeded(
       })
       .eq('id', bookingId)
       .eq('payment_status', 'deposit_paid')
+  }
+
+  // Deposit path: async payment methods fire payment_intent.succeeded AFTER
+  // checkout.session.completed (which arrives with payment_status=unpaid and
+  // is skipped above). Confirm here so delayed deposits still lock the slot.
+  const effectiveType: 'deposit' | 'full' = paymentType || 'deposit'
+  if (effectiveType === 'deposit') {
+    const { data: booking } = await supabase
+      .from('bookings')
+      .select('payment_status')
+      .eq('id', bookingId)
+      .single()
+
+    if (booking && (booking.payment_status === 'pending' || booking.payment_status === 'awaiting_verification')) {
+      const { error } = await supabase.rpc('confirm_booking_payment', {
+        p_booking_id: bookingId,
+        p_payment_intent_id: paymentIntent.id,
+        p_amount_cents: paymentIntent.amount_received ?? paymentIntent.amount,
+        p_payment_type: 'deposit',
+      })
+      if (error) {
+        console.error('Failed to confirm async deposit payment:', error)
+        throw error
+      }
+      await notifyBookingConfirmed(supabase, bookingId, 'deposit')
+    }
   }
 
   await supabase.from('audit_logs').insert({

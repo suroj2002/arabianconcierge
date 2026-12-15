@@ -5,6 +5,8 @@ import { NextResponse } from 'next/server'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { MARKETS_CONFIG } from '@/lib/catalog-fallback'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   try {
     if (isServiceSupabaseConfigured()) {

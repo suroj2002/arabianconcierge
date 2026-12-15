@@ -272,16 +272,32 @@ export default function AdminDashboardPage() {
   }
 
   // Booking actions
-  async function handleBookingAction(bookingId: string, action: 'confirm' | 'cancel') {
+  async function handleBookingAction(bookingId: string, action: 'confirm' | 'cancel' | 'refund') {
     if (sandboxMode) {
       const nextBookings = bookings.map((b) =>
         b.id === bookingId
-          ? { ...b, payment_status: action === 'confirm' ? 'deposit_paid' : 'cancelled' }
+          ? {
+              ...b,
+              payment_status:
+                action === 'confirm' ? 'deposit_paid' : action === 'refund' ? 'refunded' : 'cancelled',
+            }
           : b
       )
       setBookings(nextBookings)
       persistSandbox(operator, fleet, nextBookings)
       flashNotice(ta(lang, 'savedOk'))
+      return
+    }
+    if (action === 'refund') {
+      if (!window.confirm(ta(lang, 'refundConfirm'))) return
+      const refundRes = await fetch(`/api/admin/bookings/${bookingId}/refund`, { method: 'POST' })
+      const refundJson = await refundRes.json().catch(() => null)
+      if (refundRes.ok) {
+        flashNotice(ta(lang, 'savedOk'))
+        loadAll()
+      } else {
+        flashNotice(refundJson?.error || 'Refund failed')
+      }
       return
     }
     const res = await fetch(`/api/admin/bookings/${bookingId}`, {
@@ -732,6 +748,7 @@ export default function AdminDashboardPage() {
                 const ref = b.id.slice(0, 8).toUpperCase()
                 const canVerify = ['pending', 'awaiting_verification'].includes(b.payment_status)
                 const canRelease = !['cancelled', 'refunded'].includes(b.payment_status)
+                const canRefund = ['deposit_paid', 'full_paid'].includes(b.payment_status)
                 const statusKey = `status_${b.payment_status}` as keyof typeof import('@/lib/i18n-admin').ADMIN_UI.en
                 const statusLabel = ta(lang, statusKey) || b.payment_status
 
@@ -809,6 +826,15 @@ export default function AdminDashboardPage() {
                             className="rounded-full border border-rose-500/40 px-3 py-2 text-rose-400"
                           >
                             {ta(lang, 'releaseSlot')}
+                          </button>
+                        )}
+                        {canRefund && (
+                          <button
+                            type="button"
+                            onClick={() => handleBookingAction(b.id, 'refund')}
+                            className="rounded-full border border-amber-500/50 px-3 py-2 text-amber-500"
+                          >
+                            ↩️ {ta(lang, 'refundDeposit')}
                           </button>
                         )}
                       </div>
@@ -1097,6 +1123,32 @@ export default function AdminDashboardPage() {
                   className="w-full text-left"
                 />
               </label>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
+              <div className="min-w-0">
+                <p className="text-sm font-bold">{ta(lang, 'connectStripe')}</p>
+                <p className="text-[11px] opacity-65">{ta(lang, 'connectStripeSub')}</p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (sandboxMode) {
+                    flashNotice(ta(lang, 'savedOk'))
+                    return
+                  }
+                  const res = await fetch('/api/admin/stripe/connect', { method: 'POST' })
+                  const json = await res.json().catch(() => null)
+                  if (res.ok && json?.data?.url) {
+                    window.open(json.data.url, '_blank', 'noopener,noreferrer')
+                  } else {
+                    flashNotice(json?.error || 'Stripe Connect failed')
+                  }
+                }}
+                className="rounded-full border border-[var(--ring)] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--ring)] transition hover:opacity-90"
+              >
+                {ta(lang, 'connectStripe')}
+              </button>
             </div>
 
             <div className="mt-5 flex justify-end">
