@@ -26,8 +26,19 @@ export default function AdminItemsPage() {
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
-    if (!isBrowserSupabaseConfigured()) {
+    try {
+      const authRes = await fetch('/api/admin/auth', { cache: 'no-store' })
+      const authJson = await authRes.json().catch(() => null)
+      if (!authRes.ok || !authJson?.data?.authenticated) {
+        window.location.href = '/admin/login'
+        return
+      }
+    } catch {
       window.location.href = '/admin/login'
+      return
+    }
+    if (!isBrowserSupabaseConfigured()) {
+      window.location.href = '/admin'
       return
     }
     setLoading(true)

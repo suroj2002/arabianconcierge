@@ -1215,7 +1215,7 @@ export default function AdminDashboardPage() {
               <p className="mt-0.5 text-[11px] opacity-70">{ta(lang, 'gatewaysSub')}</p>
               <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 {[
-                  { name: 'USDT (TRC20 Crypto)', ok: Boolean(operator.usdt_trc20_wallet || gatewayStatus.usdtEnv || true) },
+                  { name: 'USDT (TRC20 Crypto)', ok: Boolean(operator.usdt_trc20_wallet || gatewayStatus.usdtEnv) },
                   { name: 'Telegram Stars (⭐)', ok: true },
                   { name: 'Operator Link (Ziina / Tap / Moyasar)', ok: Boolean(operator.payment_link_url) },
                   { name: 'Stripe API (Cards / Apple Pay)', ok: gatewayStatus.stripe },

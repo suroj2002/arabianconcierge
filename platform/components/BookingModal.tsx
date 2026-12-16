@@ -154,6 +154,13 @@ export default function BookingModal({
       .filter(Boolean)
       .join(' | ')
 
+    const paymentMethodText =
+      step2Tab === 'crypto'
+        ? `USDT (TRC20) · ${calc.usdDeposit} USDT`
+        : step2Tab === 'stars'
+        ? `Telegram Stars · ⭐ ${(calc.usdDeposit * 50).toLocaleString()} Stars`
+        : `Operator Link (${paymentStep.depositFormatted})`
+
     const lines = [
       lang === 'ru'
         ? `✅ БРОНЬ + ЧЕК ОПЛАТЫ #${paymentStep.refCode} (${brandName})`
@@ -168,9 +175,10 @@ export default function BookingModal({
         ? `${lang === 'ru' ? 'Детали' : lang === 'ar' ? 'ملاحظات' : 'Details'}: ${form.extraInfo}`
         : '',
       `${lang === 'ru' ? 'Итого' : lang === 'ar' ? 'الإجمالي' : 'Total'}: ${paymentStep.totalFormatted} | ${lang === 'ru' ? 'Депозит 20%' : lang === 'ar' ? 'العربون 20%' : '20% Deposit'}: ${paymentStep.depositFormatted}`,
+      `💳 ${lang === 'ru' ? 'Способ оплаты' : lang === 'ar' ? 'طريقة الدفع' : 'Payment Method'}: ${paymentMethodText}`,
       receiptCombined
         ? `🧾 ${lang === 'ru' ? 'Чек / Код транзакции' : lang === 'ar' ? 'إيصال / مرجع الدفع' : 'Payment Receipt / Ref'}: ${receiptCombined}`
-        : `🧾 ${lang === 'ru' ? 'Оплата по ссылке выполнена (прошу проверить SMS банка)' : lang === 'ar' ? 'تم الدفع عبر الرابط (يرجى التحقق من إشعار البنك)' : 'Paid via official link (please verify Bank/Ziina SMS)'}`,
+        : `🧾 ${lang === 'ru' ? 'Оплата по ссылке выполнена (прошу проверить SMS банка)' : lang === 'ar' ? 'تم الدفع عبر الرابط (يرجى التحقق من إشعار البنك)' : 'Paid via official link (please verify transfer)'}`,
       aiSummaryText
         ? `\n🤖 ${lang === 'ru' ? 'История чата с AI-консьержем' : lang === 'ar' ? 'ملخص محادثة المساعد الذكي' : 'AI Concierge Chat History'}:\n${aiSummaryText}`
         : '',
@@ -179,6 +187,8 @@ export default function BookingModal({
     return `https://wa.me/${waDigits}?text=${encodeURIComponent(lines.join('\n'))}`
   }, [
     paymentStep,
+    step2Tab,
+    calc.usdDeposit,
     operatorWhatsApp,
     market.defaultWhatsApp,
     selectedVariant,
@@ -425,25 +435,29 @@ export default function BookingModal({
                       </bdi>
                     </div>
                     <p className="text-[11px] opacity-70">{t(lang, 'cryptoNetwork')}</p>
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
-                      <code className="truncate text-[11px] font-semibold" dir="ltr">
-                        {usdtWallet || 'TY7xK9mN4pQ2vR8wS5zL3cV6bN1jH4kM8P'}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(
-                            usdtWallet || 'TY7xK9mN4pQ2vR8wS5zL3cV6bN1jH4kM8P'
-                          )
-                          setWalletCopied(true)
-                          setTimeout(() => setWalletCopied(false), 1800)
-                        }}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)]"
-                      >
-                        {walletCopied ? <Check size={12} /> : <Copy size={12} />}
-                        <span>{walletCopied ? t(lang, 'walletCopied') : t(lang, 'copyWallet')}</span>
-                      </button>
-                    </div>
+                    {usdtWallet ? (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
+                        <code className="truncate text-[11px] font-semibold" dir="ltr">
+                          {usdtWallet}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(usdtWallet)
+                            setWalletCopied(true)
+                            setTimeout(() => setWalletCopied(false), 1800)
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)]"
+                        >
+                          {walletCopied ? <Check size={12} /> : <Copy size={12} />}
+                          <span>{walletCopied ? t(lang, 'walletCopied') : t(lang, 'copyWallet')}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-[11px] leading-relaxed opacity-85">
+                        {t(lang, 'walletNotSetNote')}
+                      </p>
+                    )}
                   </div>
                 )}
 

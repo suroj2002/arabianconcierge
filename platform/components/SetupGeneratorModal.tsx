@@ -19,6 +19,7 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
   const [brand, setBrand] = useState('POSEIDON YACHTS')
   const [wa, setWa] = useState('971501234567')
   const [paylink, setPaylink] = useState('')
+  const [usdt, setUsdt] = useState('')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   const generatedUrl = useMemo(() => {
@@ -30,8 +31,9 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
     if (wa.replace(/\D/g, '')) params.set('wa', wa.replace(/\D/g, ''))
     params.set('lang', lang)
     if (paylink.trim()) params.set('paylink', paylink.trim())
+    if (usdt.trim()) params.set('usdt', usdt.trim())
     return `${origin}/${niche}?${params.toString()}`
-  }, [market, niche, lang, brand, wa, paylink])
+  }, [market, niche, lang, brand, wa, paylink, usdt])
 
   const step1Message = useMemo(() => {
     const b = brand.trim() || 'your team'
@@ -161,6 +163,16 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
               value={paylink}
               onChange={(e) => setPaylink(e.target.value)}
               placeholder="https://pay.ziina.com/..."
+              className="w-full"
+            />
+          </label>
+
+          <label className="sm:col-span-3">
+            <span className="mb-1 block font-bold uppercase opacity-70">7. USDT TRC20 Wallet (Opt.)</span>
+            <input
+              value={usdt}
+              onChange={(e) => setUsdt(e.target.value)}
+              placeholder="T... (TRON TRC20 wallet address)"
               className="w-full"
             />
           </label>

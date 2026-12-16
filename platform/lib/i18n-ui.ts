@@ -104,6 +104,7 @@ export const UI = {
     starsPayBtn: 'Open Telegram Stars Invoice',
     starsNote: 'Instant Telegram Stars payment · Zero card declines',
     otherGatewaysNote: 'Ready to connect on request: Ziina UAE · Apple Pay · Mada · Stripe · Tap',
+    walletNotSetNote: 'Live USDT (TRC20) wallet address is issued directly by the operator desk on WhatsApp upon hold confirmation.',
   },
   ru: {
     reviews: 'подтверждённых броней',
@@ -207,6 +208,7 @@ export const UI = {
     starsPayBtn: 'Открыть счёт в Telegram Stars',
     starsNote: 'Мгновенная оплата звёздами Telegram без отказов карт',
     otherGatewaysNote: 'Также подключаем по запросу: Ziina UAE · Apple Pay · Mada · Stripe · Tap',
+    walletNotSetNote: 'Актуальный адрес кошелька USDT (TRC20) выдаётся напрямую оператором в WhatsApp сразу после удержания слота.',
   },
   ar: {
     reviews: 'حجز مؤكد',
@@ -310,6 +312,7 @@ export const UI = {
     starsPayBtn: 'فتح فاتورة نجوم تيليغرام',
     starsNote: 'دفع فوري بنجوم تيليغرام بدون رفض للبطاقات',
     otherGatewaysNote: 'جاهز للربط عند الطلب: Ziina UAE · Apple Pay · مدى · Stripe · Tap',
+    walletNotSetNote: 'يتم تزويدك بعنوان محفظة USDT (TRC20) المعتمد مباشرة عبر واتساب المشغّل فور تفعيل الحجز المؤقت.',
   },
 } as const
 
