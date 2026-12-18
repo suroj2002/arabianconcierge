@@ -286,7 +286,9 @@ export default function BookingModal({
   function handleConfirmAndOpenWhatsApp() {
     if (!paymentStep) return
     setSubmittedConfirmation(true)
-    onSlotLocked(item.id, selectedVariantId, 'locked', paymentStep.refCode)
+    // IMPORTANT: Never mark a slot as permanently 'locked' on client button click!
+    // It stays 'hold' (awaiting operator/bank/webhook verification) until real payment clears.
+    onSlotLocked(item.id, selectedVariantId, 'hold', paymentStep.refCode)
 
     // Server-side delivery (Step-1 already alerted Telegram at hold creation):
     // also notify operator + platform owner NOW with receipt ref + AI chat history,
