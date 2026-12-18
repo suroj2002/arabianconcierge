@@ -21,6 +21,7 @@ interface BookingModalProps {
   operatorId?: string
   paymentLinkUrl?: string | null
   usdtWallet?: string | null
+  usdtBep20Wallet?: string | null
   telegramBotUsername?: string | null
   /** Which hosted gateways the server has configured (keys never exposed). */
   onlinePayments?: { stripeEnabled: boolean; ziinaEnabled: boolean }
@@ -40,6 +41,7 @@ export default function BookingModal({
   operatorWhatsApp,
   paymentLinkUrl,
   usdtWallet,
+  usdtBep20Wallet,
   telegramBotUsername,
   onlinePayments = { stripeEnabled: false, ziinaEnabled: false },
   market,
@@ -437,23 +439,52 @@ export default function BookingModal({
                       </bdi>
                     </div>
                     <p className="text-[11px] opacity-70">{t(lang, 'cryptoNetwork')}</p>
-                    {usdtWallet ? (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
-                        <code className="truncate text-[11px] font-semibold" dir="ltr">
-                          {usdtWallet}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(usdtWallet)
-                            setWalletCopied(true)
-                            setTimeout(() => setWalletCopied(false), 1800)
-                          }}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)]"
-                        >
-                          {walletCopied ? <Check size={12} /> : <Copy size={12} />}
-                          <span>{walletCopied ? t(lang, 'walletCopied') : t(lang, 'copyWallet')}</span>
-                        </button>
+                    {usdtWallet || usdtBep20Wallet ? (
+                      <div className="space-y-2">
+                        {usdtWallet && (
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase opacity-60">TRC20 (TRON)</p>
+                              <code className="block truncate text-[11px] font-semibold" dir="ltr">
+                                {usdtWallet}
+                              </code>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(usdtWallet)
+                                setWalletCopied(true)
+                                setTimeout(() => setWalletCopied(false), 1800)
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)]"
+                            >
+                              {walletCopied ? <Check size={12} /> : <Copy size={12} />}
+                              <span>{walletCopied ? t(lang, 'walletCopied') : t(lang, 'copyWallet')}</span>
+                            </button>
+                          </div>
+                        )}
+                        {usdtBep20Wallet && (
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2">
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase opacity-60">BEP20 (BNB Chain)</p>
+                              <code className="block truncate text-[11px] font-semibold" dir="ltr">
+                                {usdtBep20Wallet}
+                              </code>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(usdtBep20Wallet)
+                                setWalletCopied(true)
+                                setTimeout(() => setWalletCopied(false), 1800)
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)]"
+                            >
+                              {walletCopied ? <Check size={12} /> : <Copy size={12} />}
+                              <span>{walletCopied ? t(lang, 'walletCopied') : t(lang, 'copyWallet')}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <p className="rounded-lg border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-[11px] leading-relaxed opacity-85">

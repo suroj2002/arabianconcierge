@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { z } from 'zod'
 import { sendTelegramNotification } from '@/lib/telegram/server'
+import { getRuntimeSettings } from '@/lib/runtime-settings'
 import { ratelimit } from '@/lib/ratelimit'
 
 const receiptSchema = z.object({
@@ -52,12 +53,14 @@ export async function POST(request: NextRequest) {
     }
 
     const input = validation.data
+    const runtimeCfg = await getRuntimeSettings()
 
     const notified = await sendTelegramNotification({
       type: 'receipt_submitted',
       operatorId: 'receipt-step2',
       operatorBrand: input.brandName,
       operatorWhatsApp: input.operatorWhatsApp || '',
+      operatorTelegramChatId: runtimeCfg.telegram_chat_id || null,
       booking: {
         // refCode is 8 chars; telegram template slices id to 8 for display
         id: input.refCode.toUpperCase().padEnd(8, '0'),

@@ -14,6 +14,7 @@ import {
   isZiinaConfigured,
 } from '@/lib/stripe/server'
 import { sendTelegramNotification } from '@/lib/telegram/server'
+import { getRuntimeSettings } from '@/lib/runtime-settings'
 import { signBookingVerificationToken } from '@/lib/utils/verify-token'
 import { calculatePrice } from '@/lib/utils/price'
 import { bookingFormSchema } from '@/lib/utils/validation'
@@ -687,12 +688,14 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
   const holdExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
   const confirmToken = signBookingVerificationToken(bookingId, 'confirm')
   const rejectToken = signBookingVerificationToken(bookingId, 'reject')
+  const runtimeCfg = await getRuntimeSettings()
 
   await sendTelegramNotification({
     type: 'booking_hold_verification',
     operatorId: 'live-pitch',
     operatorBrand: brandName,
     operatorWhatsApp: waDigits,
+    operatorTelegramChatId: runtimeCfg.telegram_chat_id || null,
     verifyUrls: {
       confirmUrl: `${ctx.origin}/api/telegram/verify?booking_id=${bookingId}&action=confirm&token=${confirmToken}&phone=${encodeURIComponent(input.customerPhone)}&name=${encodeURIComponent(input.customerName)}&item=${encodeURIComponent(`${item.name}${variantText}`)}&brand=${encodeURIComponent(brandName)}`,
       rejectUrl: `${ctx.origin}/api/telegram/verify?booking_id=${bookingId}&action=reject&token=${rejectToken}`,

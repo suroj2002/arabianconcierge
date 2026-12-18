@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
+import { getRuntimeSettings } from '@/lib/runtime-settings'
 import { getFallbackCatalog, type CatalogItemView } from '@/lib/catalog-fallback'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getPublicPaymentConfig } from '@/lib/stripe/server'
@@ -47,15 +48,20 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
   const urlPaylink = pickParam(searchParams.paylink)
   const urlUsdt = pickParam(searchParams.usdt)
   const showSetupInitial = pickParam(searchParams.setup) === '1'
+  const runtimeCfg = await getRuntimeSettings()
 
   let resolvedNicheId = urlNiche
   let resolvedMarketId = urlMarket
   let resolvedBrand = urlBrand
   let resolvedWa = urlWa
   let resolvedOperatorId: string | undefined = undefined
-  let resolvedPaylink: string | null = urlPaylink
-  let resolvedUsdtWallet: string | null = urlUsdt || process.env.NEXT_PUBLIC_USDT_WALLET || null
-  const telegramBotUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || null
+  let resolvedPaylink: string | null = urlPaylink || runtimeCfg.payment_link_url || null
+  let resolvedUsdtWallet: string | null =
+    urlUsdt || runtimeCfg.usdt_trc20_wallet || process.env.NEXT_PUBLIC_USDT_WALLET || null
+  const resolvedUsdtBep20Wallet: string | null =
+    runtimeCfg.usdt_bep20_wallet || process.env.NEXT_PUBLIC_USDT_BEP20_WALLET || null
+  const telegramBotUsername =
+    runtimeCfg.telegram_bot_username || process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || null
   let dbCatalogItems: CatalogItemView[] | null = null
 
   // Load real operator & items from Supabase when ?operator=<slug> is present and DB is configured
@@ -157,6 +163,7 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
       operatorId={resolvedOperatorId}
       paymentLinkUrl={resolvedPaylink}
       usdtWallet={resolvedUsdtWallet}
+      usdtBep20Wallet={resolvedUsdtBep20Wallet}
       telegramBotUsername={telegramBotUsername}
       onlinePayments={getPublicPaymentConfig()}
       isBespokeBrandView={isBespokeBrandView}

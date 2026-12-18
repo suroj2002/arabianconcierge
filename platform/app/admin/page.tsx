@@ -50,6 +50,7 @@ type OperatorSettings = {
   payment_mode: OperatorPaymentMode
   payment_link_url: string
   usdt_trc20_wallet: string
+  usdt_bep20_wallet: string
   telegram_bot_username?: string
 }
 
@@ -127,6 +128,7 @@ function getInitialSandboxData(): {
       payment_mode: 'payment_link',
       payment_link_url: 'https://pay.ziina.com/poseidonyachts',
       usdt_trc20_wallet: '',
+      usdt_bep20_wallet: '',
     },
     fleet,
     bookings,
@@ -152,7 +154,10 @@ export default function AdminDashboardPage() {
     payment_mode: 'payment_link',
     payment_link_url: '',
     usdt_trc20_wallet: '',
+    usdt_bep20_wallet: '',
   })
+  const [tgTestStatus, setTgTestStatus] = useState<{ ok: boolean; text: string } | null>(null)
+  const [tgTesting, setTgTesting] = useState(false)
 
   // Manual booking form
   const [showManual, setShowManual] = useState(false)
@@ -236,11 +241,23 @@ export default function AdminDashboardPage() {
 
     if (!isBrowserSupabaseConfigured()) {
       setSandboxMode(true)
+      // Always pull server-side runtime settings (wallets, Telegram Chat ID, payment link) first
+      let serverSettings: Partial<OperatorSettings> | null = null
+      try {
+        const sRes = await fetch('/api/admin/settings', { cache: 'no-store' })
+        const sJson = await sRes.json().catch(() => null)
+        if (sRes.ok && sJson?.data) serverSettings = sJson.data
+      } catch {}
+
       try {
         const saved = localStorage.getItem(SANDBOX_STORAGE_KEY)
         if (saved) {
           const parsed = JSON.parse(saved)
-          setOperator(parsed.operator)
+          setOperator({
+            ...parsed.operator,
+            ...(serverSettings || {}),
+            usdt_bep20_wallet: serverSettings?.usdt_bep20_wallet ?? parsed.operator?.usdt_bep20_wallet ?? '',
+          })
           setFleet(parsed.fleet)
           setBookings(parsed.bookings)
           setLoading(false)
@@ -248,7 +265,7 @@ export default function AdminDashboardPage() {
         }
       } catch {}
       const init = getInitialSandboxData()
-      setOperator(init.operator)
+      setOperator({ ...init.operator, ...(serverSettings || {}) })
       setFleet(init.fleet)
       setBookings(init.bookings)
       setLoading(false)
@@ -286,6 +303,7 @@ export default function AdminDashboardPage() {
           payment_mode: oJson.data.payment_mode || 'payment_link',
           payment_link_url: oJson.data.payment_link_url || '',
           usdt_trc20_wallet: oJson.data.usdt_trc20_wallet || '',
+          usdt_bep20_wallet: oJson.data.usdt_bep20_wallet || '',
         })
       }
     } finally {
@@ -517,6 +535,14 @@ export default function AdminDashboardPage() {
 
   async function saveSettings(e: React.FormEvent) {
     e.preventDefault()
+    // Save to server-side runtime settings API so live storefront immediately receives wallets & Telegram ID!
+    try {
+      await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(operator),
+      })
+    } catch {}
     if (sandboxMode) {
       persistSandbox(operator, fleet, bookings)
       flashNotice(ta(lang, 'savedOk'))
@@ -528,6 +554,28 @@ export default function AdminDashboardPage() {
       body: JSON.stringify(operator),
     })
     if (res.ok) flashNotice(ta(lang, 'savedOk'))
+  }
+
+  async function testTelegramConnection() {
+    setTgTesting(true)
+    setTgTestStatus(null)
+    try {
+      const res = await fetch('/api/admin/telegram-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatId: operator.telegram_chat_id }),
+      })
+      const json = await res.json().catch(() => null)
+      if (res.ok && json?.success) {
+        setTgTestStatus({ ok: true, text: json.data?.message || 'Test message sent to Telegram!' })
+      } else {
+        setTgTestStatus({ ok: false, text: json?.error || 'Could not send Telegram test message.' })
+      }
+    } catch {
+      setTgTestStatus({ ok: false, text: 'Network error testing Telegram.' })
+    } finally {
+      setTgTesting(false)
+    }
   }
 
   async function signOut() {
@@ -1190,7 +1238,18 @@ export default function AdminDashboardPage() {
                   dir="ltr"
                   value={operator.usdt_trc20_wallet}
                   onChange={(e) => setOperator({ ...operator, usdt_trc20_wallet: e.target.value })}
-                  placeholder="T..."
+                  placeholder="T... (TRC20 TRON)"
+                  className="w-full text-left"
+                />
+              </label>
+
+              <label>
+                <span className="mb-1 block font-bold uppercase opacity-70">USDT BEP20 Wallet (BNB Chain)</span>
+                <input
+                  dir="ltr"
+                  value={operator.usdt_bep20_wallet}
+                  onChange={(e) => setOperator({ ...operator, usdt_bep20_wallet: e.target.value })}
+                  placeholder="0x... (BEP20 / BSC)"
                   className="w-full text-left"
                 />
               </label>
@@ -1207,6 +1266,30 @@ export default function AdminDashboardPage() {
               </label>
             </div>
 
+            {/* Telegram Diagnostic Test Bar */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--muted)]/60 p-4 text-xs">
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">Telegram Bot Diagnostics</p>
+                <p className="mt-0.5 opacity-75">
+                  Requires <code>TELEGRAM_BOT_TOKEN</code> in Vercel + pressing <code>/start</code> on your bot first.
+                </p>
+                {tgTestStatus && (
+                  <p className={`mt-1.5 font-semibold ${tgTestStatus.ok ? 'text-emerald-500' : 'text-rose-500'}`}>
+                    {tgTestStatus.ok ? '✅ ' : '❌ '}
+                    {tgTestStatus.text}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={tgTesting}
+                onClick={testTelegramConnection}
+                className="shrink-0 rounded-full border border-[var(--ring)] px-4 py-2 font-bold text-[var(--ring)] disabled:opacity-50"
+              >
+                {tgTesting ? 'Testing…' : '📨 Send Test Telegram Message'}
+              </button>
+            </div>
+
             {/* Live Status of All Payment Systems */}
             <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-[var(--ring)]">
@@ -1215,7 +1298,7 @@ export default function AdminDashboardPage() {
               <p className="mt-0.5 text-[11px] opacity-70">{ta(lang, 'gatewaysSub')}</p>
               <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 {[
-                  { name: 'USDT (TRC20 Crypto)', ok: Boolean(operator.usdt_trc20_wallet || gatewayStatus.usdtEnv) },
+                  { name: 'USDT (TRC20 / BEP20)', ok: Boolean(operator.usdt_trc20_wallet || operator.usdt_bep20_wallet || gatewayStatus.usdtEnv) },
                   { name: 'Telegram Stars (⭐)', ok: true },
                   { name: 'Operator Link (Ziina / Tap / Moyasar)', ok: Boolean(operator.payment_link_url) },
                   { name: 'Stripe API (Cards / Apple Pay)', ok: gatewayStatus.stripe },

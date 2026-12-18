@@ -20,6 +20,7 @@ interface CatalogClientProps {
   operatorId?: string
   paymentLinkUrl?: string | null
   usdtWallet?: string | null
+  usdtBep20Wallet?: string | null
   telegramBotUsername?: string | null
   /** Server-detected online gateway availability (no keys exposed). Drives the card/Ziina option in BookingModal. */
   onlinePayments?: { stripeEnabled: boolean; ziinaEnabled: boolean }
@@ -64,6 +65,7 @@ export default function CatalogClient({
   operatorId,
   paymentLinkUrl,
   usdtWallet,
+  usdtBep20Wallet,
   telegramBotUsername,
   onlinePayments,
   isBespokeBrandView,
@@ -508,6 +510,7 @@ export default function CatalogClient({
           operatorId={operatorId}
           paymentLinkUrl={paymentLinkUrl}
           usdtWallet={usdtWallet}
+          usdtBep20Wallet={usdtBep20Wallet}
           telegramBotUsername={telegramBotUsername}
           onlinePayments={onlinePayments}
           market={market}
