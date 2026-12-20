@@ -220,6 +220,12 @@ export default function AdminDashboardPage() {
         JSON.stringify({ operator: nextOp, fleet: nextFleet, bookings: nextBookings })
       )
     } catch {}
+    // Also persist fleet & bookings globally to private cloud storage (syncs desktop <-> mobile)
+    fetch('/api/admin/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fleet: nextFleet, bookings: nextBookings }),
+    }).catch(() => {})
   }
 
   const loadAll = useCallback(async () => {
@@ -241,33 +247,60 @@ export default function AdminDashboardPage() {
 
     if (!isBrowserSupabaseConfigured()) {
       setSandboxMode(true)
-      // Always pull server-side runtime settings (wallets, Telegram Chat ID, payment link) first
+      // Always pull server-side runtime settings + synced fleet/bookings in parallel
+      // so changes saved on desktop appear immediately on mobile & every device.
       let serverSettings: Partial<OperatorSettings> | null = null
+      let serverState: { fleet?: FleetRow[]; bookings?: BookingRow[] } | null = null
       try {
-        const sRes = await fetch('/api/admin/settings', { cache: 'no-store' })
-        const sJson = await sRes.json().catch(() => null)
+        const [sRes, stRes] = await Promise.all([
+          fetch('/api/admin/settings', { cache: 'no-store' }),
+          fetch('/api/admin/state', { cache: 'no-store' }),
+        ])
+        const [sJson, stJson] = await Promise.all([
+          sRes.json().catch(() => null),
+          stRes.json().catch(() => null),
+        ])
         if (sRes.ok && sJson?.data) serverSettings = sJson.data
+        if (stRes.ok && stJson?.data) serverState = stJson.data
       } catch {}
 
       try {
         const saved = localStorage.getItem(SANDBOX_STORAGE_KEY)
         if (saved) {
           const parsed = JSON.parse(saved)
-          setOperator({
+          const mergedOp: OperatorSettings = {
             ...parsed.operator,
             ...(serverSettings || {}),
             usdt_bep20_wallet: serverSettings?.usdt_bep20_wallet ?? parsed.operator?.usdt_bep20_wallet ?? '',
-          })
-          setFleet(parsed.fleet)
-          setBookings(parsed.bookings)
+          }
+          const mergedFleet =
+            Array.isArray(serverState?.fleet) && serverState.fleet.length > 0
+              ? serverState.fleet
+              : parsed.fleet
+          const mergedBookings =
+            Array.isArray(serverState?.bookings) && serverState.bookings.length > 0
+              ? serverState.bookings
+              : parsed.bookings
+          setOperator(mergedOp)
+          setFleet(mergedFleet)
+          setBookings(mergedBookings)
           setLoading(false)
           return
         }
       } catch {}
       const init = getInitialSandboxData()
-      setOperator({ ...init.operator, ...(serverSettings || {}) })
-      setFleet(init.fleet)
-      setBookings(init.bookings)
+      const initOp = { ...init.operator, ...(serverSettings || {}) }
+      const initFleet =
+        Array.isArray(serverState?.fleet) && serverState.fleet.length > 0
+          ? serverState.fleet
+          : init.fleet
+      const initBookings =
+        Array.isArray(serverState?.bookings) && serverState.bookings.length > 0
+          ? serverState.bookings
+          : init.bookings
+      setOperator(initOp)
+      setFleet(initFleet)
+      setBookings(initBookings)
       setLoading(false)
       return
     }

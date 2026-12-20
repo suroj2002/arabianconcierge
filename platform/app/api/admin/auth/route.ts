@@ -12,6 +12,7 @@ import {
 } from '@/lib/admin-auth'
 import { isStripeConfigured, isZiinaConfigured } from '@/lib/stripe/server'
 import { isServiceSupabaseConfigured } from '@/lib/supabase/server'
+import { isBlobConfigured } from '@/lib/blob-kv'
 
 export async function GET() {
   const authenticated = await isAdminAuthenticated()
@@ -25,6 +26,7 @@ export async function GET() {
         supabase: isServiceSupabaseConfigured(),
         telegramBot: Boolean(process.env.TELEGRAM_BOT_TOKEN && !process.env.TELEGRAM_BOT_TOKEN.includes('ABCdef')),
         usdtEnv: Boolean(process.env.NEXT_PUBLIC_USDT_WALLET),
+        cloudSync: isBlobConfigured(),
       },
     },
   })

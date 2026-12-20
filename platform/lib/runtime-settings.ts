@@ -2,15 +2,18 @@
 // Runtime Operator Settings Store (Wallets, Payment Link, Telegram)
 // Reads/writes in priority order:
 //   1. Upstash Redis (global persistence across all devices/instances)
-//   2. Signed cookie + server memory fallback (works immediately without DB/Redis)
-//   3. Environment variables (default fallback)
+//   2. Private Vercel Blob (global persistence across all devices/instances)
+//   3. Signed cookie + server memory fallback (works immediately without DB/Redis)
+//   4. Environment variables (default fallback)
 // ============================================================
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
+import { isBlobConfigured, readBlobJson, writeBlobJson } from '@/lib/blob-kv'
 import type { MarketId, NicheId, OperatorPaymentMode } from '@/lib/types/database'
 
 const SETTINGS_COOKIE = 'ac_runtime_settings'
 const REDIS_SETTINGS_KEY = 'arabianconcierge:runtime_settings_v1'
+const BLOB_SETTINGS_PATH = 'state/runtime_settings_v1.json'
 
 export interface RuntimeSettings {
   brand_name: string
@@ -104,6 +107,14 @@ export async function getRuntimeSettings(): Promise<RuntimeSettings> {
     }
   }
 
+  if (isBlobConfigured()) {
+    const fromBlob = await readBlobJson<Partial<RuntimeSettings>>(BLOB_SETTINGS_PATH)
+    if (fromBlob) {
+      memorySettings = { ...defaults, ...fromBlob }
+      return memorySettings
+    }
+  }
+
   try {
     const cookieVal = cookies().get(SETTINGS_COOKIE)?.value
     const fromCookie = decodeSigned(cookieVal)
@@ -176,6 +187,11 @@ export async function saveRuntimeSettings(
     } catch {
       persistedGlobally = false
     }
+  }
+
+  if (isBlobConfigured()) {
+    const savedToBlob = await writeBlobJson(BLOB_SETTINGS_PATH, merged)
+    if (savedToBlob) persistedGlobally = true
   }
 
   try {

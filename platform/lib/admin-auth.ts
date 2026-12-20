@@ -7,10 +7,12 @@
 // ============================================================
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
+import { isBlobConfigured, readBlobJson, writeBlobJson } from '@/lib/blob-kv'
 
 const SESSION_COOKIE = 'ac_admin_session'
 const OVERRIDE_COOKIE = 'ac_admin_pw_state'
 const REDIS_PW_KEY = 'arabianconcierge:admin_pw_v1'
+const BLOB_PW_PATH = 'state/admin_pw_v1.json'
 
 interface StoredPasswordRecord {
   salt: string
@@ -115,6 +117,13 @@ export async function getActivePasswordRecord(): Promise<StoredPasswordRecord | 
     runtimeOverride = fromRedis
     return fromRedis
   }
+  if (isBlobConfigured()) {
+    const fromBlob = await readBlobJson<StoredPasswordRecord>(BLOB_PW_PATH)
+    if (fromBlob) {
+      runtimeOverride = fromBlob
+      return fromBlob
+    }
+  }
   const cookieStore = cookies()
   const fromCookie = decodeSigned<StoredPasswordRecord>(cookieStore.get(OVERRIDE_COOKIE)?.value)
   if (fromCookie) {
@@ -161,7 +170,11 @@ export async function setNewAdminPassword(newPassword: string): Promise<{
   }
 
   runtimeOverride = record
-  const persistedGlobally = await writeRedisPasswordRecord(record)
+  let persistedGlobally = await writeRedisPasswordRecord(record)
+  if (isBlobConfigured()) {
+    const savedToBlob = await writeBlobJson(BLOB_PW_PATH, record)
+    if (savedToBlob) persistedGlobally = true
+  }
 
   // Always write signed HttpOnly override cookie so old password is immediately invalid even on stateless cold starts
   const cookieStore = cookies()
