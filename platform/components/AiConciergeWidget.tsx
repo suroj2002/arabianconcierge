@@ -61,6 +61,10 @@ export default function AiConciergeWidget({
     const clean = textToSend.trim()
     if (!clean || loading) return
 
+    const recentHistory = messages.slice(-8).map((m) => ({
+      role: m.role,
+      text: m.text.slice(0, 600),
+    }))
     setInput('')
     onMessagesChange((prev) => [...prev, { role: 'user', text: clean }])
     setLoading(true)
@@ -78,6 +82,7 @@ export default function AiConciergeWidget({
           market,
           sessionId,
           lockedItemIds,
+          history: recentHistory,
         }),
       })
       const json = await res.json().catch(() => null)

@@ -136,6 +136,15 @@ export const aiChatSchema = z.object({
   market: marketSchema,
   sessionId: z.string().min(1).max(120),
   lockedItemIds: z.array(z.string().max(160)).max(80).optional(),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        text: z.string().max(800),
+      })
+    )
+    .max(12)
+    .optional(),
 })
 
 export type AiChatInput = z.infer<typeof aiChatSchema>

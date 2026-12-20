@@ -59,6 +59,7 @@ export async function POST(request: NextRequest) {
       market,
       sessionId,
       lockedItemIds = [],
+      history = [],
     } = validation.data
 
     const hasDb = isServiceSupabaseConfigured()
@@ -219,11 +220,16 @@ export async function POST(request: NextRequest) {
     const { reply: rawReply, liveAi, modelUsed } = await callGeminiOrSmartFallback({
       systemInstruction,
       userMessage: message,
+      history,
       lang,
       brandName: resolvedBrand,
       vatLabel,
+      vatRate,
       payBadges,
       unitLabel,
+      marketAirport,
+      marketCity,
+      durations,
       items: catalogItems,
     })
 
@@ -234,8 +240,12 @@ export async function POST(request: NextRequest) {
             lang,
             brandName: resolvedBrand,
             vatLabel,
+            vatRate,
             payBadges,
             unitLabel,
+            marketAirport,
+            marketCity,
+            durations,
             items: catalogItems,
           })
         )
@@ -348,15 +358,21 @@ ${params.catalogText}`
 async function callGeminiOrSmartFallback(params: {
   systemInstruction: string
   userMessage: string
+  history: Array<{ role: 'user' | 'assistant'; text: string }>
   lang: Lang
   brandName: string
   vatLabel: string
+  vatRate: number
   payBadges: string
   unitLabel: string
+  marketAirport: string
+  marketCity: string
+  durations: Array<{ value: string; label: Record<Lang, string>; mult: number }>
   items: NormalizedCatalogItem[]
 }): Promise<{ reply: string; liveAi: boolean; modelUsed: string }> {
-  const apiKey = process.env.GEMINI_API_KEY || ''
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim()
   if (!apiKey || apiKey.startsWith('AIzaSy...')) {
+    console.warn('GEMINI_API_KEY missing or placeholder — using smart catalog engine')
     return {
       reply: buildSmartCatalogFallback(params),
       liveAi: false,
@@ -364,46 +380,93 @@ async function callGeminiOrSmartFallback(params: {
     }
   }
 
-  const preferred = process.env.GEMINI_MODEL || 'gemini-3-flash-preview'
-  const models = Array.from(new Set([preferred, 'gemini-3-flash-preview', 'gemini-2.5-flash']))
+  const preferred = (process.env.GEMINI_MODEL || 'gemini-3-flash-preview').trim()
+  const models = Array.from(
+    new Set([preferred, 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'])
+  )
+
+  const contents = [
+    ...params.history.slice(-8).map((h) => ({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: h.text }],
+    })),
+    { role: 'user', parts: [{ text: params.userMessage }] },
+  ]
 
   for (const model of models) {
-    try {
-      const genConfig: Record<string, unknown> = {
-        temperature: 0.15,
-        topP: 0.8,
+    // Gemini 3 uses thinkingLevel ('minimal'|'low'); Gemini 2.5 uses thinkingBudget (0).
+    // If a model rejects thinkingConfig with HTTP 400, retry once cleanly without it.
+    const configs: Array<Record<string, unknown>> = []
+    if (model.includes('gemini-3')) {
+      configs.push({
+        temperature: 0.2,
+        topP: 0.85,
         maxOutputTokens: 1024,
-      }
-      if (model.includes('gemini-3') || model.includes('2.5')) {
-        genConfig.thinkingConfig = { thinkingBudget: 0 }
-      }
+        thinkingConfig: { thinkingLevel: 'minimal' },
+      })
+      configs.push({
+        temperature: 0.2,
+        topP: 0.85,
+        maxOutputTokens: 1024,
+      })
+    } else if (model.includes('2.5')) {
+      configs.push({
+        temperature: 0.2,
+        topP: 0.85,
+        maxOutputTokens: 1024,
+        thinkingConfig: { thinkingBudget: 0 },
+      })
+      configs.push({
+        temperature: 0.2,
+        topP: 0.85,
+        maxOutputTokens: 1024,
+      })
+    } else {
+      configs.push({
+        temperature: 0.2,
+        topP: 0.85,
+        maxOutputTokens: 1024,
+      })
+    }
 
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: params.systemInstruction }] },
-            contents: [{ role: 'user', parts: [{ text: params.userMessage }] }],
-            generationConfig: genConfig,
-          }),
+    for (const genConfig of configs) {
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: params.systemInstruction }] },
+              contents,
+              generationConfig: genConfig,
+            }),
+          }
+        )
+
+        if (!response.ok) {
+          const errText = await response.text().catch(() => '')
+          console.error(`Gemini API error (${model}, ${response.status}):`, errText.slice(0, 300))
+          // Only retry next config on 400; otherwise move to next model
+          if (response.status === 400) continue
+          break
         }
-      )
 
-      if (!response.ok) continue
-      const data = await response.json()
-      const text = data?.candidates?.[0]?.content?.parts
-        ?.map((p: any) => p?.text || '')
-        .join('')
-        .replace(/\*\*/g, '')
-        .trim()
+        const data = await response.json()
+        const text = data?.candidates?.[0]?.content?.parts
+          ?.map((p: any) => p?.text || '')
+          .join('')
+          .replace(/\*\*/g, '')
+          .trim()
 
-      if (text) {
-        return { reply: text, liveAi: true, modelUsed: model }
+        if (text) {
+          return { reply: text, liveAi: true, modelUsed: model }
+        }
+        console.warn(`Gemini API empty candidate (${model}):`, JSON.stringify(data).slice(0, 240))
+      } catch (err) {
+        console.error(`Gemini fetch exception (${model}):`, err)
+        break
       }
-    } catch {
-      continue
     }
   }
 
@@ -419,30 +482,172 @@ function buildSmartCatalogFallback(params: {
   lang: Lang
   brandName: string
   vatLabel: string
+  vatRate: number
   payBadges: string
   unitLabel: string
+  marketAirport: string
+  marketCity: string
+  durations: Array<{ value: string; label: Record<Lang, string>; mult: number }>
   items: NormalizedCatalogItem[]
 }): string {
-  const { userMessage, lang, brandName, vatLabel, payBadges, unitLabel, items } = params
+  const {
+    userMessage,
+    lang,
+    brandName,
+    vatLabel,
+    vatRate,
+    payBadges,
+    unitLabel,
+    marketAirport,
+    marketCity,
+    durations,
+    items,
+  } = params
   const available = items.filter((i) => i.status === 'available')
   const locked = items.filter((i) => i.status !== 'available')
-  const q = userMessage.toLowerCase()
+  const q = userMessage.toLowerCase().trim()
 
   const summaryList = available
     .slice(0, 3)
     .map((i) => `${i.name} (${formatMajor(i.basePriceCents, i.currency)} ${unitLabel})`)
     .join(', ')
 
-  if (/pay|deposit|usdt|ziina|card|оплат|депозит|крипт|دفع|عربون/.test(q)) {
+  // 1. Greeting
+  if (/^(hi|hello|hey|salom|assalom|privet|здравствуй|привет|مرحبا|السلام|اهلا|أهلا)\b[!.\s?]*$/i.test(q)) {
     if (lang === 'ru') {
-      return `В ${brandName} слот мгновенно фиксируется онлайн депозитом 20% (${payBadges}), остаток — при подаче. Налог (${vatLabel}) рассчитывается прозрачно без скрытых сборов. Какую модель зафиксировать за вами?`
+      return `Здравствуйте! Добро пожаловать в ${brandName} (${marketCity}). Сейчас свободны ${available.length} варианта — могу сразу посчитать цену, проверить цвета и наличие или объяснить оплату депозитом 20%. Какая модель вас интересует?`
+    }
+    if (lang === 'ar') {
+      return `مرحباً بك في ${brandName} (${marketCity})! لدينا ${available.length} خيارات متاحة الآن. أستطيع حساب السعر بدقة، فحص الألوان والتوفر، أو توضيح طريقة الحجز بعربون 20%. أي خيار تفضل؟`
+    }
+    return `Welcome to ${brandName} (${marketCity})! We have ${available.length} options available right now. I can calculate exact pricing, check live colors/units, or walk you through the 20% deposit lock. Which model interests you?`
+  }
+
+  // 2. Match a specific model mentioned in the question
+  const matchedItem = items.find((item) => {
+    const tokens = item.name
+      .toLowerCase()
+      .split(/[\s\-/]+/)
+      .filter((tok) => tok.length >= 3 && !/^(ft|vip|br|the|and|new|for)$/i.test(tok))
+    return tokens.some((tok) => q.includes(tok))
+  })
+
+  // Extract requested duration count if user wrote e.g. "4 hours", "3 days", "2 часа"
+  const numMatch = q.match(/\b(\d{1,2})\s*(hour|hours|hr|hrs|day|days|night|nights|час|часа|часов|день|дня|дней|ноч|ساعة|ساعات|يوم|أيام|ليلة|ليال)/i)
+  const qty = numMatch ? Math.min(30, Math.max(1, Number(numMatch[1]))) : 0
+
+  if (matchedItem) {
+    const divisor = getCurrencyDivisor(matchedItem.currency)
+    const baseMajor = matchedItem.basePriceCents / divisor
+    const statusText =
+      matchedItem.status === 'available'
+        ? lang === 'ru'
+          ? `свободен (${matchedItem.unitsAvailable})`
+          : lang === 'ar'
+          ? `متاح الآن (${matchedItem.unitsAvailable})`
+          : `AVAILABLE NOW (${matchedItem.unitsAvailable} open)`
+        : lang === 'ru'
+        ? `занят${matchedItem.nextFree ? ` (освободится: ${matchedItem.nextFree})` : ''}`
+        : lang === 'ar'
+        ? `محجوز حالياً${matchedItem.nextFree ? ` (المتاح التالي: ${matchedItem.nextFree})` : ''}`
+        : `CURRENTLY BOOKED${matchedItem.nextFree ? ` (next free: ${matchedItem.nextFree})` : ''}`
+
+    const varInfo = matchedItem.variantsSummary ? ` ${lang === 'ru' ? 'Варианты' : lang === 'ar' ? 'الخيارات' : 'Options'}: ${matchedItem.variantsSummary}.` : ''
+
+    if (qty > 0) {
+      const subtotal = Math.round(baseMajor * qty)
+      const total = Math.round(subtotal * (1 + vatRate))
+      const deposit = Math.round(total * 0.2)
+      if (lang === 'ru') {
+        return `${matchedItem.name}: статус — ${statusText}. На ${qty} (${unitLabel}): ${subtotal.toLocaleString('en-US')} ${matchedItem.currency}, с ${vatLabel} — ${total.toLocaleString('en-US')} ${matchedItem.currency}. Депозит 20% для фиксации слота: ${deposit.toLocaleString('en-US')} ${matchedItem.currency}.${varInfo}`
+      }
+      if (lang === 'ar') {
+        return `${matchedItem.name}: الحالة — ${statusText}. لـ ${qty} (${unitLabel}): المجموع ${subtotal.toLocaleString('en-US')} ${matchedItem.currency}، ومع ${vatLabel}: ${total.toLocaleString('en-US')} ${matchedItem.currency}. العربون 20%: ${deposit.toLocaleString('en-US')} ${matchedItem.currency}.${varInfo}`
+      }
+      return `${matchedItem.name} is ${statusText}. For ${qty} (${unitLabel}): ${subtotal.toLocaleString('en-US')} ${matchedItem.currency} subtotal, ${total.toLocaleString('en-US')} ${matchedItem.currency} total (${vatLabel}), 20% deposit to lock: ${deposit.toLocaleString('en-US')} ${matchedItem.currency}.${varInfo}`
+    }
+
+    const alt =
+      matchedItem.status !== 'available' && available[0]
+        ? lang === 'ru'
+          ? ` Ближайшая свободная альтернатива: ${available[0].name} (${formatMajor(available[0].basePriceCents, available[0].currency)} ${unitLabel}).`
+          : lang === 'ar'
+          ? ` البديل المتاح حالياً: ${available[0].name} (${formatMajor(available[0].basePriceCents, available[0].currency)} ${unitLabel}).`
+          : ` Available alternative: ${available[0].name} (${formatMajor(available[0].basePriceCents, available[0].currency)} ${unitLabel}).`
+        : ''
+
+    if (lang === 'ru') {
+      return `${matchedItem.name} — ${formatMajor(matchedItem.basePriceCents, matchedItem.currency)} ${unitLabel}, статус: ${statusText}. ${matchedItem.specs}.${varInfo}${alt}`
+    }
+    if (lang === 'ar') {
+      return `${matchedItem.name} — ${formatMajor(matchedItem.basePriceCents, matchedItem.currency)} ${unitLabel}، الحالة: ${statusText}. ${matchedItem.specs}.${varInfo}${alt}`
+    }
+    return `${matchedItem.name} is ${formatMajor(matchedItem.basePriceCents, matchedItem.currency)} ${unitLabel} (${statusText}). ${matchedItem.specs}.${varInfo}${alt}`
+  }
+
+  // 3. Payment / deposit / crypto / VAT
+  if (/pay|deposit|usdt|crypto|ziina|card|stripe|vat|tax|оплат|депозит|крипт|налог|карт|دفع|عربون|ضريبة|بطاقة/.test(q)) {
+    if (lang === 'ru') {
+      return `В ${brandName} слот фиксируется онлайн депозитом 20% (${payBadges}), остаток — при подаче. Налог (${vatLabel}) рассчитывается прозрачно без скрытых сборов. Какую модель зафиксировать за вами?`
     }
     if (lang === 'ar') {
       return `في ${brandName} يتم تثبيت الموعد فوراً بعربون 20% فقط عبر (${payBadges})، والباقي عند الاستلام مع احتساب (${vatLabel}) بشفافية تامة. أي خيار نثبته لك اليوم؟`
     }
-    return `At ${brandName}, you can lock your exact date and slot in 30 seconds with a 20% deposit (${payBadges}), with the balance settled on arrival (${vatLabel}). Which option shall we reserve for you?`
+    return `At ${brandName}, you lock your exact date and slot with a 20% deposit (${payBadges}), with the balance settled on arrival (${vatLabel}). Which option shall we reserve for you?`
   }
 
+  // 4. Colors / variants inquiry without naming a specific model
+  if (/colou?r|black|white|red|yellow|gold|blue|silver|цвет|черн|бел|красн|желт|لون|أسود|أبيض|أحمر/.test(q)) {
+    const colorLines = items
+      .filter((i) => i.variantsSummary)
+      .slice(0, 3)
+      .map((i) => `${i.name}: ${i.variantsSummary}`)
+      .join(' | ')
+    if (colorLines) {
+      if (lang === 'ru') return `Актуальные цвета/варианты: ${colorLines}. Какой цвет зафиксировать?`
+      if (lang === 'ar') return `الألوان والخيارات المتوفرة حالياً: ${colorLines}. أي خيار تفضل؟`
+      return `Live colors/units right now: ${colorLines}. Which option would you like to hold?`
+    }
+  }
+
+  // 5. Cheapest / lowest price / budget
+  if (/cheap|lowest|budget|start|price|how much|cost|дешев|миним|бюджет|цен|сколько|стои|أرخص|سعر|كم|تكلفة/.test(q)) {
+    const sorted = [...items].sort((a, b) => a.basePriceCents - b.basePriceCents)
+    const min = sorted[0]
+    const max = sorted[sorted.length - 1]
+    if (lang === 'ru') {
+      return `Цены в ${brandName} начинаются от ${formatMajor(min.basePriceCents, min.currency)} ${unitLabel} (${min.name}) и доходят до ${formatMajor(max.basePriceCents, max.currency)} ${unitLabel} (${max.name}). Налог: ${vatLabel}. На какую дату и длительность посчитать?`
+    }
+    if (lang === 'ar') {
+      return `الأسعار في ${brandName} تبدأ من ${formatMajor(min.basePriceCents, min.currency)} ${unitLabel} (${min.name}) وحتى ${formatMajor(max.basePriceCents, max.currency)} ${unitLabel} (${max.name})، (${vatLabel}). لأي موعد ومدة ترغب بالحساب؟`
+    }
+    return `Rates at ${brandName} start from ${formatMajor(min.basePriceCents, min.currency)} ${unitLabel} (${min.name}) up to ${formatMajor(max.basePriceCents, max.currency)} ${unitLabel} (${max.name}), plus ${vatLabel}. Share your date and duration for an exact total.`
+  }
+
+  // 6. Location / airport / pickup
+  if (/airport|location|where|pickup|meet|city|аэропорт|где|подач|город|трансфер|مطار|موقع|أين|استلام/.test(q)) {
+    if (lang === 'ru') {
+      return `Мы работаем в ${marketCity} с прямой подачей и встречей в ${marketAirport}. Выберите модель и укажите время прилёта или адрес в форме брони.`
+    }
+    if (lang === 'ar') {
+      return `نخدم ${marketCity} مع التوصيل المباشر والاستقبال من مطار ${marketAirport}. اختر الموديل وأضف موعدك في نموذج الحجز.`
+    }
+    return `We operate across ${marketCity} with direct handover and meet-and-greet at ${marketAirport}. Pick your model and add your preferred time in the Reserve modal.`
+  }
+
+  // 7. Packages / duration discounts
+  if (/package|duration|discount|deal|hour|day|пакет|скидк|час|сутки|день|باقة|خصم|ساعات|أيام/.test(q)) {
+    const pkgList = durations.map((d) => `${d.label[lang] || d.label.en}`).join(', ')
+    if (lang === 'ru') {
+      return `Доступные пакеты в ${brandName}: ${pkgList}. Налог: ${vatLabel}. Назовите модель и нужный пакет — я сразу посчитаю точную сумму.`
+    }
+    if (lang === 'ar') {
+      return `الباقات المتاحة في ${brandName}: ${pkgList} (${vatLabel}). أخبرني باسم الموديل والباقة لأحسب لك المبلغ فوراً.`
+    }
+    return `Available packages at ${brandName}: ${pkgList} (${vatLabel}). Tell me which model and package you want and I will calculate the exact total.`
+  }
+
+  // 8. Default live availability summary
   if (lang === 'ru') {
     const lockedNote = locked.length > 0 ? ` (${locked[0].name} сейчас забронирован).` : ''
     return `Сейчас в ${brandName} свободны и готовы к мгновенной брони: ${summaryList}.${lockedNote} Нажмите «Забронировать» на карточке, чтобы зафиксировать слот депозитом 20%.`
@@ -478,6 +683,12 @@ function guardrailReply(
       const tot = sub * (1 + vatRate)
       const dep = tot * 0.2
       allowedNumbers.push(sub, tot, dep, baseMajor * 0.2)
+    }
+    // Also allow straightforward integer hour/day multiples (e.g. 2h, 3h, 5d) with VAT and 20% deposit
+    for (let qty = 1; qty <= 14; qty++) {
+      const sub = baseMajor * qty
+      const tot = sub * (1 + vatRate)
+      allowedNumbers.push(sub, tot, tot * 0.2)
     }
   }
 
