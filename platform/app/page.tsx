@@ -148,8 +148,16 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
 
   const fallback = getFallbackCatalog(resolvedNicheId, resolvedMarketId)
   const finalItems = dbCatalogItems || fallback.items
+  const runtimeWaDigits = (runtimeCfg.whatsapp || '').replace(/\D/g, '')
+  const isPlaceholderWa =
+    !runtimeWaDigits ||
+    runtimeWaDigits === '971500000000' ||
+    runtimeWaDigits === '966500000000' ||
+    runtimeWaDigits === '974500000000' ||
+    runtimeWaDigits === '968900000000'
+  const cleanRuntimeWa = isPlaceholderWa ? null : runtimeCfg.whatsapp
   const finalBrand = resolvedBrand || fallback.niche.defaultBrand
-  const finalWa = resolvedWa || fallback.market.defaultWhatsApp
+  const finalWa = resolvedWa || cleanRuntimeWa || fallback.market.defaultWhatsApp
   // Client links (brand / operator slug / operator WhatsApp) lock the page to that operator:
   // niche & market explorer pills are hidden so end clients can't wander to another vertical.
   const isBespokeBrandView = Boolean(urlBrand || operatorSlug || urlWa)
