@@ -382,7 +382,7 @@ async function callGeminiOrSmartFallback(params: {
 
   const preferred = (process.env.GEMINI_MODEL || 'gemini-3-flash-preview').trim()
   const models = Array.from(
-    new Set([preferred, 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.0-flash'])
+    new Set([preferred, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3-flash-preview'])
   )
 
   const contents = [
@@ -512,8 +512,8 @@ function buildSmartCatalogFallback(params: {
     .map((i) => `${i.name} (${formatMajor(i.basePriceCents, i.currency)} ${unitLabel})`)
     .join(', ')
 
-  // 1. Greeting
-  if (/^(hi|hello|hey|salom|assalom|privet|здравствуй|привет|مرحبا|السلام|اهلا|أهلا)\b[!.\s?]*$/i.test(q)) {
+  // 1. Greeting (Unicode-safe for Arabic & Cyrillic)
+  if (/^(hi|hello|hey|salom|assalom|privet|здравствуй(те)?|привет|مرحبا|مرحباً|السلام(\s+عليكم)?|اهلا|أهلا)([!.\s?]*)$/iu.test(q)) {
     if (lang === 'ru') {
       return `Здравствуйте! Добро пожаловать в ${brandName} (${marketCity}). Сейчас свободны ${available.length} варианта — могу сразу посчитать цену, проверить цвета и наличие или объяснить оплату депозитом 20%. Какая модель вас интересует?`
     }
