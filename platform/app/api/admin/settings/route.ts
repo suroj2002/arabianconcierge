@@ -14,7 +14,15 @@ export async function GET() {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
   }
   const settings = await getRuntimeSettings()
-  return NextResponse.json({ success: true, data: settings })
+  // Never pre-fill the owner's server env TELEGRAM_CHAT_ID or placeholder WhatsApp into public demo inputs
+  const envChatId = (process.env.TELEGRAM_CHAT_ID || '').trim()
+  const safeSettings = {
+    ...settings,
+    whatsapp: settings.whatsapp === '+971500000000' ? '' : settings.whatsapp,
+    telegram_chat_id:
+      envChatId && settings.telegram_chat_id === envChatId ? '' : settings.telegram_chat_id,
+  }
+  return NextResponse.json({ success: true, data: safeSettings })
 }
 
 export async function POST(request: NextRequest) {

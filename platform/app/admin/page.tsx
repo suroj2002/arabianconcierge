@@ -123,7 +123,7 @@ function getInitialSandboxData(): {
       brand_name: 'POSEIDON YACHTS DUBAI',
       market: 'dubai',
       niche: 'yacht',
-      whatsapp: '+971501234567',
+      whatsapp: '',
       telegram_chat_id: '',
       payment_mode: 'payment_link',
       payment_link_url: 'https://pay.ziina.com/poseidonyachts',
@@ -149,7 +149,7 @@ export default function AdminDashboardPage() {
     brand_name: 'AZURE SUPERYACHTS',
     market: 'dubai',
     niche: 'yacht',
-    whatsapp: '+971501234567',
+    whatsapp: '',
     telegram_chat_id: '',
     payment_mode: 'payment_link',
     payment_link_url: '',
@@ -1190,6 +1190,7 @@ export default function AdminDashboardPage() {
                   dir="ltr"
                   value={operator.whatsapp}
                   onChange={(e) => setOperator({ ...operator, whatsapp: e.target.value })}
+                  placeholder="+971 50 000 0000"
                   className="w-full text-left"
                 />
               </label>
@@ -1271,7 +1272,7 @@ export default function AdminDashboardPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-bold">Telegram Bot Diagnostics</p>
                 <p className="mt-0.5 opacity-75">
-                  Requires <code>TELEGRAM_BOT_TOKEN</code> in Vercel + pressing <code>/start</code> on your bot first.
+                  Requires <code>TELEGRAM_BOT_TOKEN</code> in environment settings + pressing <code>/start</code> on your bot first.
                 </p>
                 {tgTestStatus && (
                   <p className={`mt-1.5 font-semibold ${tgTestStatus.ok ? 'text-emerald-500' : 'text-rose-500'}`}>
@@ -1291,15 +1292,14 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Live Status of All Payment Systems */}
-            <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
+            <div className="mt-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-[var(--ring)]">
                 {ta(lang, 'gatewaysTitle')}
               </p>
-              <p className="mt-0.5 text-[11px] opacity-70">{ta(lang, 'gatewaysSub')}</p>
-              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <p className="mt-0.5 text-[11px] leading-relaxed opacity-70">{ta(lang, 'gatewaysSub')}</p>
+              <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 {[
                   { name: 'USDT (TRC20 / BEP20)', ok: Boolean(operator.usdt_trc20_wallet || operator.usdt_bep20_wallet || gatewayStatus.usdtEnv) },
-                  { name: 'Telegram Stars (⭐)', ok: true },
                   { name: 'Operator Link (Ziina / Tap / Moyasar)', ok: Boolean(operator.payment_link_url) },
                   { name: 'Stripe API (Cards / Apple Pay)', ok: gatewayStatus.stripe },
                   { name: 'Ziina UAE Direct API', ok: gatewayStatus.ziina },
@@ -1307,12 +1307,12 @@ export default function AdminDashboardPage() {
                 ].map((gw) => (
                   <div
                     key={gw.name}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2"
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5"
                   >
-                    <span className="truncate font-semibold">{gw.name}</span>
+                    <span className="min-w-0 break-words font-semibold">{gw.name}</span>
                     <span
                       className={
-                        'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ' +
+                        'shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold ' +
                         (gw.ok
                           ? 'bg-emerald-500/15 text-emerald-500'
                           : 'bg-amber-500/15 text-amber-500')
