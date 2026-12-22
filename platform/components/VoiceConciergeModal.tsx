@@ -1,0 +1,481 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { CheckCircle2, Mic, MicOff, PhoneCall, Send, Sparkles, Volume2, X } from 'lucide-react'
+import type { MarketId, NicheId } from '@/lib/types/database'
+import type { ChatHistoryEntry } from './BookingModal'
+import { t, type Lang } from '@/lib/i18n-ui'
+
+interface VoiceConciergeModalProps {
+  lang: Lang
+  niche: NicheId
+  market: MarketId
+  brandName: string
+  phonePlaceholder: string
+  flagshipName: string
+  currency: 'AED' | 'SAR' | 'QAR' | 'OMR'
+  totalCents: number
+  depositCents: number
+  operatorId?: string
+  lockedItemIds: string[]
+  messages: ChatHistoryEntry[]
+  onMessagesChange: (updater: (prev: ChatHistoryEntry[]) => ChatHistoryEntry[]) => void
+  onReserveNow: () => void
+  onClose: () => void
+}
+
+export default function VoiceConciergeModal({
+  lang,
+  niche,
+  market,
+  brandName,
+  phonePlaceholder,
+  flagshipName,
+  currency,
+  totalCents,
+  depositCents,
+  operatorId,
+  lockedItemIds,
+  messages,
+  onMessagesChange,
+  onReserveNow,
+  onClose,
+}: VoiceConciergeModalProps) {
+  const [activeTab, setActiveTab] = useState<'live' | 'callback'>('live')
+  const [listening, setListening] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [thinking, setThinking] = useState(false)
+  const [textInput, setTextInput] = useState('')
+  const [sessionId] = useState(() => `wv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
+  const startedAtRef = useRef<number>(Date.now())
+  const recognitionRef = useRef<any>(null)
+
+  // Callback form state
+  const [cbName, setCbName] = useState('')
+  const [cbPhone, setCbPhone] = useState('')
+  const [cbSubmitting, setCbSubmitting] = useState(false)
+  const [cbDone, setCbDone] = useState(false)
+  const [cbCountdown, setCbCountdown] = useState(15)
+  const [cbError, setCbError] = useState('')
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop?.()
+      } catch {}
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!cbDone || cbCountdown <= 0) return
+    const timer = setTimeout(() => setCbCountdown((c) => Math.max(0, c - 1)), 1000)
+    return () => clearTimeout(timer)
+  }, [cbDone, cbCountdown])
+
+  function speakAloud(replyText: string) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+    try {
+      window.speechSynthesis.cancel()
+      const utter = new SpeechSynthesisUtterance(replyText)
+      const targetPrefix = lang === 'ru' ? 'ru' : lang === 'ar' ? 'ar' : 'en'
+      utter.lang = lang === 'ru' ? 'ru-RU' : lang === 'ar' ? 'ar-SA' : 'en-US'
+      const voices = window.speechSynthesis.getVoices()
+      const matched =
+        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix) && /natural|google|premium|male|daniel|tarik|yuri/i.test(v.name)) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix))
+      if (matched) utter.voice = matched
+      utter.rate = 1.02
+      utter.onstart = () => setSpeaking(true)
+      utter.onend = () => setSpeaking(false)
+      utter.onerror = () => setSpeaking(false)
+      window.speechSynthesis.speak(utter)
+    } catch {
+      setSpeaking(false)
+    }
+  }
+
+  async function logSessionToAdmin(updatedHistory: ChatHistoryEntry[]) {
+    const turns = updatedHistory
+      .filter((m, idx) => !(idx === 0 && m.role === 'assistant'))
+      .map((m, idx) => ({
+        speaker: m.role === 'user' ? 'client' : 'ai',
+        text: m.text,
+        time: `00:${String(Math.min(59, idx * 7 + 3)).padStart(2, '0')}`,
+      }))
+    if (turns.length < 2) return
+    const durationSec = Math.max(15, Math.round((Date.now() - startedAtRef.current) / 1000))
+    fetch('/api/public/voice-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'web_voice_log',
+        sessionId,
+        lang,
+        itemName: flagshipName,
+        currency,
+        totalCents,
+        depositCents,
+        durationSec,
+        transcript: turns,
+      }),
+    }).catch(() => {})
+  }
+
+  async function sendVoiceTurn(userText: string) {
+    const clean = userText.trim()
+    if (!clean || thinking) return
+
+    setTextInput('')
+    const historySnapshot = [
+      ...messages.slice(-8).map((m) => ({ role: m.role, text: m.text.slice(0, 600) })),
+    ]
+    const withUser: ChatHistoryEntry[] = [...messages, { role: 'user', text: clean }]
+    onMessagesChange(() => withUser)
+    setThinking(true)
+
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: clean.slice(0, 280),
+          lang,
+          operatorId,
+          brandName,
+          niche,
+          market,
+          sessionId,
+          lockedItemIds,
+          history: historySnapshot,
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      const reply = json?.data?.reply || t(lang, 'aiFallback')
+      const completeHistory: ChatHistoryEntry[] = [...withUser, { role: 'assistant', text: reply }]
+      onMessagesChange(() => completeHistory)
+      speakAloud(reply)
+      logSessionToAdmin(completeHistory)
+    } catch {
+      const fallback = t(lang, 'aiNetErr')
+      onMessagesChange((prev) => [...prev, { role: 'assistant', text: fallback }])
+    } finally {
+      setThinking(false)
+    }
+  }
+
+  function toggleMicrophone() {
+    if (listening) {
+      try {
+        recognitionRef.current?.stop?.()
+      } catch {}
+      setListening(false)
+      return
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+      setSpeaking(false)
+    }
+
+    const SpeechRec =
+      typeof window !== 'undefined'
+        ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+        : null
+
+    if (!SpeechRec) {
+      // Graceful fallback on browsers without Web Speech Recognition: send top quick voice query
+      sendVoiceTurn(t(lang, 'aiQuick1'))
+      return
+    }
+
+    try {
+      const rec = new SpeechRec()
+      rec.lang = lang === 'ru' ? 'ru-RU' : lang === 'ar' ? 'ar-AE' : 'en-US'
+      rec.interimResults = false
+      rec.maxAlternatives = 1
+      rec.onstart = () => setListening(true)
+      rec.onend = () => setListening(false)
+      rec.onerror = () => setListening(false)
+      rec.onresult = (ev: any) => {
+        const transcript = ev?.results?.[0]?.[0]?.transcript || ''
+        if (transcript.trim()) {
+          sendVoiceTurn(transcript)
+        }
+      }
+      recognitionRef.current = rec
+      rec.start()
+    } catch {
+      setListening(false)
+    }
+  }
+
+  async function submitCallbackRequest(e: React.FormEvent) {
+    e.preventDefault()
+    setCbError('')
+    const digits = cbPhone.replace(/\D/g, '')
+    if (digits.length < 7) {
+      setCbError(t(lang, 'errInvalidPhone'))
+      return
+    }
+    setCbSubmitting(true)
+    try {
+      const res = await fetch('/api/public/voice-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'callback_request',
+          customerName: cbName.trim() || 'VIP Guest',
+          customerPhone: cbPhone.trim(),
+          lang,
+          itemName: flagshipName,
+          currency,
+          totalCents,
+          depositCents,
+        }),
+      })
+      if (!res.ok) {
+        setCbError(t(lang, 'errInvalidPhone'))
+        return
+      }
+      setCbDone(true)
+      setCbCountdown(15)
+    } catch {
+      setCbError(t(lang, 'errNetwork'))
+    } finally {
+      setCbSubmitting(false)
+    }
+  }
+
+  const lastAssistantMsg =
+    [...messages].reverse().find((m) => m.role === 'assistant')?.text || t(lang, 'aiGreeting')
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-md sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        className="luxury-modal relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Luxury Top Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--muted)]/60 px-5 py-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
+              <Sparkles size={13} />
+              <span>{brandName}</span>
+            </div>
+            <h3 className="font-serif-display mt-0.5 text-2xl font-semibold leading-tight">
+              {t(lang, 'voiceModalTitle')}
+            </h3>
+            <p className="mt-0.5 text-xs opacity-75">{t(lang, 'voiceModalSub')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t(lang, 'close')}
+            className="rounded-full border border-[var(--border)] p-2 opacity-80 transition hover:opacity-100"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* 2-Mode Switcher */}
+        <div className="grid grid-cols-2 gap-1.5 border-b border-[var(--border)] px-5 py-3 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setActiveTab('live')}
+            className={
+              'inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 transition ' +
+              (activeTab === 'live'
+                ? 'btn-gold-luxury'
+                : 'border border-[var(--border)] bg-[var(--muted)]/50 opacity-80 hover:opacity-100')
+            }
+          >
+            <Mic size={14} />
+            <span>{t(lang, 'voiceTabLive')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('callback')}
+            className={
+              'inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 transition ' +
+              (activeTab === 'callback'
+                ? 'btn-gold-luxury'
+                : 'border border-[var(--border)] bg-[var(--muted)]/50 opacity-80 hover:opacity-100')
+            }
+          >
+            <PhoneCall size={14} />
+            <span>{t(lang, 'voiceTabCallback')}</span>
+          </button>
+        </div>
+
+        {/* TAB 1: LIVE BROWSER VOICE AI */}
+        {activeTab === 'live' ? (
+          <div className="space-y-4 overflow-y-auto p-5">
+            {/* Glowing Liquid-Gold Voice Orb */}
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--muted)]/40 px-4 py-6 text-center">
+              <button
+                type="button"
+                onClick={toggleMicrophone}
+                className={
+                  'orb-pulse relative flex h-24 w-24 items-center justify-center rounded-full transition ' +
+                  (listening
+                    ? 'bg-rose-500 text-white'
+                    : 'btn-gold-luxury')
+                }
+              >
+                {listening ? <MicOff size={32} /> : speaking ? <Volume2 size={32} /> : <Mic size={32} />}
+              </button>
+
+              {/* Animated Waveform Equalizer */}
+              <div className="mt-4 flex h-6 items-center justify-center gap-1.5">
+                {[0.1, 0.25, 0.05, 0.35, 0.18, 0.3, 0.12].map((delay, idx) => (
+                  <span
+                    key={idx}
+                    style={{ animationDelay: `${delay}s` }}
+                    className={
+                      'w-1 rounded-full bg-[var(--ring)] transition-all ' +
+                      (listening || speaking || thinking ? 'wave-bar h-6' : 'h-1.5 opacity-45')
+                    }
+                  />
+                ))}
+              </div>
+
+              <p className="mt-2 text-xs font-bold tracking-wide text-[var(--ring)]">
+                {listening
+                  ? t(lang, 'voiceListening')
+                  : speaking
+                  ? t(lang, 'voiceSpeaking')
+                  : thinking
+                  ? '•••'
+                  : t(lang, 'voiceTapToSpeak')}
+              </p>
+              <p className="mt-1 max-w-sm text-[11px] opacity-70">{t(lang, 'voiceIdleHint')}</p>
+            </div>
+
+            {/* Latest Spoken AI Answer Box */}
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/50 p-3.5 text-xs leading-relaxed">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ring)]">
+                {t(lang, 'aiTitle')}
+              </p>
+              <p>{lastAssistantMsg}</p>
+            </div>
+
+            {/* Quick Voice Chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {[t(lang, 'aiQuick1'), t(lang, 'aiQuick2'), t(lang, 'aiQuick3')].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={thinking}
+                  onClick={() => sendVoiceTurn(q)}
+                  className="rounded-full border border-[var(--border)] bg-[var(--muted)]/70 px-3 py-1.5 text-[11px] font-semibold transition hover:border-[var(--ring)]"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            {/* Type-or-Voice Input + Instant Reserve */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                sendVoiceTurn(textInput)
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                placeholder={t(lang, 'voiceTypeFallback')}
+                className="w-full py-2.5 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={thinking || !textInput.trim()}
+                aria-label={t(lang, 'aiSend')}
+                className="btn-gold-luxury inline-flex shrink-0 items-center justify-center rounded-full p-3 disabled:opacity-50"
+              >
+                <Send size={14} />
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                onReserveNow()
+              }}
+              className="w-full rounded-full border border-[var(--ring)] py-3 text-xs font-bold uppercase tracking-wider text-[var(--ring)] transition hover:bg-[var(--ring)]/10"
+            >
+              {t(lang, 'bookThis')}
+            </button>
+          </div>
+        ) : (
+          /* TAB 2: 15-SECOND AI PHONE CALLBACK */
+          <div className="p-5">
+            {cbDone ? (
+              <div className="space-y-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-6 text-center">
+                <CheckCircle2 size={38} className="mx-auto text-emerald-400" />
+                <h4 className="font-serif-display text-2xl font-semibold">
+                  {t(lang, 'callbackSuccessTitle')}
+                </h4>
+                <p className="text-xs leading-relaxed opacity-85">{t(lang, 'callbackSuccessSub')}</p>
+                <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-black/30 px-4 py-1.5 font-mono text-sm font-bold text-emerald-300">
+                  <PhoneCall size={14} />
+                  <bdi dir="ltr">00:{String(cbCountdown).padStart(2, '0')}</bdi>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={submitCallbackRequest} className="space-y-3.5 text-xs">
+                <div>
+                  <label className="mb-1 block font-bold uppercase tracking-wider opacity-75">
+                    {t(lang, 'callbackNameLabel')}
+                  </label>
+                  <input
+                    required
+                    value={cbName}
+                    onChange={(e) => setCbName(e.target.value)}
+                    placeholder={t(lang, 'namePlaceholder')}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold uppercase tracking-wider opacity-75">
+                    {t(lang, 'callbackPhoneLabel')}
+                  </label>
+                  <input
+                    required
+                    dir="ltr"
+                    type="tel"
+                    value={cbPhone}
+                    onChange={(e) => setCbPhone(e.target.value)}
+                    placeholder={phonePlaceholder}
+                    className="w-full text-left"
+                  />
+                </div>
+                {cbError && (
+                  <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-2.5 text-rose-400">
+                    {cbError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={cbSubmitting}
+                  className="btn-gold-luxury mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+                >
+                  <PhoneCall size={15} />
+                  <span>{cbSubmitting ? t(lang, 'processing') : t(lang, 'callbackSubmitBtn')}</span>
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

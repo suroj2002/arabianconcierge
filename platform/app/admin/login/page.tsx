@@ -122,7 +122,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading || !password}
-            className="w-full rounded-full bg-[var(--accent)] py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95 disabled:opacity-50"
+            className="btn-gold-luxury w-full rounded-full py-3.5 text-xs font-extrabold uppercase tracking-wider disabled:opacity-50"
           >
             {loading ? ta(lang, 'signingIn') : ta(lang, 'signInBtn')}
           </button>

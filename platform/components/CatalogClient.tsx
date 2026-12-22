@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { Compass, Crown, Mic, PhoneCall, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-fallback'
 import type { MarketId, NicheId } from '@/lib/types/database'
 import { getCurrencyDivisor } from '@/lib/utils/price'
@@ -10,6 +11,7 @@ import LanguageSwitch from './LanguageSwitch'
 import ThemeToggle from './ThemeToggle'
 import BookingModal, { type ChatHistoryEntry } from './BookingModal'
 import AiConciergeWidget from './AiConciergeWidget'
+import VoiceConciergeModal from './VoiceConciergeModal'
 import SetupGeneratorModal from './SetupGeneratorModal'
 
 interface CatalogClientProps {
@@ -22,10 +24,8 @@ interface CatalogClientProps {
   usdtWallet?: string | null
   usdtBep20Wallet?: string | null
   telegramBotUsername?: string | null
-  /** Server-detected online gateway availability (no keys exposed). Drives the card/Ziina option in BookingModal. */
   onlinePayments?: { stripeEnabled: boolean; ziinaEnabled: boolean }
   isBespokeBrandView: boolean
-  /** True when rendering fallback demo fleet (no DB operator items). UI must label it as demo and must not show fake ratings/claims. */
   isDemoCatalog?: boolean
   showSetupInitial: boolean
   market: MarketConfig
@@ -34,10 +34,10 @@ interface CatalogClientProps {
 }
 
 const NICHE_PILLS: Array<{ id: NicheId; label: Record<Lang, string> }> = [
-  { id: 'yacht', label: { en: 'Yachts', ru: 'Яхты', ar: 'اليخوت' } },
-  { id: 'chauffeur', label: { en: 'Chauffeur', ru: 'Водитель VIP', ar: 'سائق خاص' } },
-  { id: 'rental', label: { en: 'Supercars', ru: 'Суперкары', ar: 'سيارات خارقة' } },
-  { id: 'stays', label: { en: 'Villas', ru: 'Виллы', ar: 'فلل خاصة' } },
+  { id: 'yacht', label: { en: 'Superyachts', ru: 'Яхты VIP', ar: 'اليخوت الفاخرة' } },
+  { id: 'chauffeur', label: { en: 'Protocol Chauffeur', ru: 'Водитель VIP', ar: 'سائق خاص' } },
+  { id: 'rental', label: { en: 'Exotic Supercars', ru: 'Суперкары', ar: 'سيارات خارقة' } },
+  { id: 'stays', label: { en: 'Private Villas', ru: 'Виллы', ar: 'فلل خاصة' } },
 ]
 
 const MARKET_PILLS: Array<{ id: MarketId; label: Record<Lang, string> }> = [
@@ -79,17 +79,24 @@ export default function CatalogClient({
     item: CatalogItemView
     variantId?: string
   } | null>(null)
+  const [showVoiceModal, setShowVoiceModal] = useState(false)
   const [showSetup, setShowSetup] = useState(showSetupInitial)
 
-  // Track locks per itemId:variantId so locking Black still keeps Red & Yellow open!
   const [lockedVariantKeys, setLockedVariantKeys] = useState<
     Record<string, { state: 'locked' | 'hold'; refCode: string }>
   >({})
-
-  // Track which color/unit chip is highlighted on each card
   const [cardVariantChoice, setCardVariantChoice] = useState<Record<string, string>>({})
 
-  // Shared AI Concierge chat history so it attaches automatically to WhatsApp + Telegram on booking!
+  // 3D Showroom state (for items with Sketchfab models)
+  const showroomItems = items.filter((it) => Boolean(it.sketchfabId))
+  const [active3dId, setActive3dId] = useState<string>(showroomItems[0]?.id || '')
+  const [iframeLoaded, setIframeLoaded] = useState(false)
+
+  useEffect(() => {
+    setActive3dId(items.find((it) => Boolean(it.sketchfabId))?.id || '')
+    setIframeLoaded(false)
+  }, [niche.id, market.id, items])
+
   const [aiMessages, setAiMessages] = useState<ChatHistoryEntry[]>([
     { role: 'assistant', text: t(lang, 'aiGreeting') },
   ])
@@ -109,6 +116,13 @@ export default function CatalogClient({
     )
 
   const flagship = items.find((i) => getOpenVariants(i).length > 0) || items[0]
+  const flagshipOpenVariants = flagship ? getOpenVariants(flagship) : []
+  const flagshipChosenVariant =
+    flagship &&
+    cardVariantChoice[flagship.id] &&
+    flagshipOpenVariants.some((v) => v.id === cardVariantChoice[flagship.id])
+      ? cardVariantChoice[flagship.id]
+      : flagshipOpenVariants[0]?.id
 
   const lockedItemIds = [
     ...items.flatMap((it) =>
@@ -130,32 +144,53 @@ export default function CatalogClient({
     }))
   }
 
+  const active3dItem = showroomItems.find((it) => it.id === active3dId) || showroomItems[0]
+  const brandInitial = (brandName || 'A').trim().charAt(0).toUpperCase()
+
   return (
-    <main className="min-h-screen pb-28 md:pb-12">
-      {/* Clean Sticky Header */}
-      <header className="sticky top-3 z-30 mx-3 flex items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--card)]/90 px-4 py-2.5 backdrop-blur-xl sm:mx-6">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="truncate font-serif-display text-[12px] font-bold tracking-[0.04em] [unicode-bidi:plaintext] sm:text-base sm:tracking-[0.12em]">
-              {brandName}
-            </span>
-            {isDemoCatalog && (
-              <span className="hidden shrink-0 rounded-full bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300 sm:inline-flex">
-                {t(lang, 'demoBadge')}
-              </span>
-            )}
+    <main className="min-h-screen pb-28 md:pb-14">
+      {/* Floating Obsidian-Glass Header */}
+      <header className="sticky top-3 z-30 mx-3 flex items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 shadow-2xl backdrop-blur-2xl sm:mx-auto sm:max-w-6xl sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="btn-gold-luxury hidden h-9 w-9 shrink-0 items-center justify-center rounded-full font-serif-display text-base font-bold sm:flex">
+            {brandInitial}
           </div>
-          <div className="truncate text-[10px] font-medium uppercase tracking-wider opacity-65">
-            {market.city[lang]} · {market.country[lang]}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate font-serif-display text-[13px] font-bold tracking-[0.05em] [unicode-bidi:plaintext] sm:text-lg sm:tracking-[0.12em]">
+                {brandName}
+              </span>
+              <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-400 md:inline-flex">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                <span>{t(lang, 'liveDeskOnline')}</span>
+              </span>
+              {isDemoCatalog && (
+                <span className="hidden shrink-0 rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--ring)] lg:inline-flex">
+                  {t(lang, 'demoBadge')}
+                </span>
+              )}
+            </div>
+            <div className="truncate text-[10px] font-medium uppercase tracking-wider opacity-65">
+              {market.city[lang]} · {market.country[lang]} · <bdi dir="ltr">{market.airport}</bdi>
+            </div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setShowVoiceModal(true)}
+            className="hidden items-center gap-1.5 rounded-full border border-[var(--ring)]/50 bg-[var(--ring)]/10 px-3 py-1.5 text-[11px] font-bold text-[var(--ring)] transition hover:bg-[var(--ring)]/20 sm:inline-flex"
+          >
+            <Mic size={13} />
+            <span>{t(lang, 'voiceShortBtn')}</span>
+          </button>
           <LanguageSwitch lang={lang} />
           <ThemeToggle theme={theme} lang={lang} />
         </div>
       </header>
 
-      {/* Subtle Vertical & City Explorer ONLY on unbranded root portal */}
+      {/* Subtle Vertical & City Explorer on Root Portal */}
       {!isBespokeBrandView && (
         <div className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -164,17 +199,17 @@ export default function CatalogClient({
                 key={np.id}
                 href={`/${np.id}?market=${market.id}&lang=${lang}`}
                 className={
-                  'rounded-full border px-3 py-1 text-xs font-semibold transition ' +
+                  'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ' +
                   (np.id === niche.id
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]'
-                    : 'border-[var(--border)] bg-[var(--card)] opacity-75 hover:opacity-100')
+                    ? 'btn-gold-luxury border-transparent font-bold'
+                    : 'border-[var(--border)] bg-[var(--card)] opacity-80 hover:border-[var(--ring)] hover:opacity-100')
                 }
               >
                 {np.label[lang]}
               </Link>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--card)] p-1">
             {MARKET_PILLS.map((mp) => (
               <Link
                 key={mp.id}
@@ -182,7 +217,7 @@ export default function CatalogClient({
                 className={
                   'rounded-full px-2.5 py-1 text-[11px] font-semibold transition ' +
                   (mp.id === market.id
-                    ? 'bg-[var(--muted)] text-[var(--ring)] underline underline-offset-4'
+                    ? 'bg-[var(--muted)] font-bold text-[var(--ring)]'
                     : 'opacity-65 hover:opacity-100')
                 }
               >
@@ -193,34 +228,36 @@ export default function CatalogClient({
         </div>
       )}
 
-      {/* Editorial Split Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-8 pt-8 sm:px-6 lg:grid-cols-2">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)] rtl:tracking-normal">
-            {market.hub[niche.id][lang]} · {niche.badge[lang]}
-          </p>
-          <h1 className="font-serif-display mt-3 text-4xl font-semibold leading-[1.08] sm:text-5xl lg:text-[3.4rem]">
-            {niche.title[lang]}
-          </h1>
-          <p className="mt-4 max-w-lg text-sm leading-relaxed opacity-80 sm:text-base">
-            {niche.subtitle[lang]}
-          </p>
-
-          <div className="mt-5 flex flex-wrap gap-2 text-xs">
-            {isDemoCatalog ? (
-              <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 font-semibold text-amber-700 dark:text-amber-200">
-                {t(lang, 'demoBadge')}
-              </span>
-            ) : (
-              <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium">
-                {t(lang, 'proofVerified')}
-              </span>
-            )}
-            <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-medium">
-              {t(lang, 'proofInstant')}
+      {/* Cinematic Split Hero Showcase */}
+      <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-7 sm:px-6 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--ring)]/35 bg-[var(--ring)]/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ring)] rtl:tracking-normal">
+            <Crown size={13} />
+            <span>
+              {market.hub[niche.id][lang]} · {niche.badge[lang]}
             </span>
           </div>
 
+          <h1 className="font-serif-display mt-3.5 text-4xl font-semibold leading-[1.06] sm:text-5xl lg:text-[3.55rem]">
+            {niche.title[lang]}
+          </h1>
+          <p className="mt-3.5 max-w-xl text-sm leading-relaxed opacity-80 sm:text-[15px]">
+            {niche.subtitle[lang]}
+          </p>
+
+          {/* Trust & Guarantee Pills */}
+          <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-semibold">
+              <ShieldCheck size={13} className="text-[var(--ring)]" />
+              <span>{t(lang, 'proofVerified')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-semibold">
+              <Zap size={13} className="text-[var(--ring)]" />
+              <span>{t(lang, 'proofInstant')}</span>
+            </span>
+          </div>
+
+          {/* Flagship Spotlight Glass Card */}
           {flagship && (
             <div id="flagship-card" className="luxury-card mt-6">
               {/* Mobile-only flagship photo at TOP of the first card */}
@@ -228,46 +265,99 @@ export default function CatalogClient({
                 <img
                   src={flagship.image || '/images/yacht-hero.webp'}
                   alt={flagship.name || brandName}
-                  className="h-56 w-full object-cover"
+                  className="h-60 w-full object-cover"
                 />
-                <span className="absolute end-3 top-3 rounded-full bg-emerald-950/90 px-3 py-1 text-[11px] font-bold text-emerald-300">
-                  {getOpenVariants(flagship).length > 0
-                    ? `${getOpenVariants(flagship).length}/${flagship.variants.length} · ${t(lang, 'availableNow')}`
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                <span className="absolute end-3 top-3 rounded-full border border-emerald-400/40 bg-emerald-950/90 px-3 py-1 text-[11px] font-bold text-emerald-300 backdrop-blur-md">
+                  {flagshipOpenVariants.length > 0
+                    ? `${flagshipOpenVariants.length}/${flagship.variants.length} · ${t(lang, 'availableNow')}`
                     : t(lang, 'reservedSlot')}
                 </span>
               </div>
 
-              <div className="p-5">
+              <div className="p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ring)]">
                     {flagship.tag[lang]}
                   </span>
-                  <span className="text-[11px] font-semibold opacity-70">
+                  <span className="rounded-full border border-[var(--border)] bg-[var(--muted)] px-2.5 py-0.5 text-[11px] font-semibold">
                     {flagship.capacityLabel[lang]}
                   </span>
                 </div>
-                <h2 className="font-serif-display mt-1 text-2xl font-semibold">{flagship.name}</h2>
-                <p className="mt-1 text-2xl font-bold">
+
+                <h2 className="font-serif-display mt-1.5 text-2xl font-semibold sm:text-[1.75rem]">
+                  {flagship.name}
+                </h2>
+
+                <p className="mt-1.5 text-2xl font-extrabold sm:text-3xl">
                   <bdi dir="ltr">{formatCardPrice(flagship.basePriceCents, flagship.currency)}</bdi>{' '}
                   <span className="text-xs font-normal opacity-65">
                     (<bdi dir="ltr">~${flagship.baseUsd.toLocaleString()}</bdi>) {niche.unitLabel[lang]}
                   </span>
                 </p>
-                <p className="mt-1.5 text-xs opacity-75">{flagship.specs[lang]}</p>
+                <p className="mt-1.5 text-xs leading-relaxed opacity-75">{flagship.specs[lang]}</p>
 
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                {/* Flagship Interactive Color / Hull Chips */}
+                {flagship.variants.length > 0 && (
+                  <div className="mt-3.5 flex flex-wrap gap-1.5">
+                    {flagship.variants.map((v) => {
+                      const lockInfo = lockedVariantKeys[`${flagship.id}:${v.id}`]
+                      const open = v.status === 'available' && !lockInfo
+                      const isSelected = flagshipChosenVariant === v.id
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          disabled={!open}
+                          onClick={() =>
+                            setCardVariantChoice((prev) => ({ ...prev, [flagship.id]: v.id }))
+                          }
+                          className={
+                            'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ' +
+                            (!open
+                              ? 'cursor-not-allowed border-[var(--border)] opacity-40 line-through'
+                              : isSelected
+                              ? 'border-[var(--ring)] bg-[var(--ring)]/15 text-[var(--foreground)]'
+                              : 'border-[var(--border)] opacity-80 hover:border-[var(--ring)]')
+                          }
+                        >
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/30"
+                            style={{ backgroundColor: v.colorHex }}
+                          />
+                          <span>{v.label[lang]}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Primary Liquid Gold CTA + Live Voice AI / Callback + WhatsApp */}
+                <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
                   <button
                     type="button"
-                    onClick={() => setSelectedBooking({ item: flagship })}
-                    className="rounded-full bg-[var(--accent)] px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
+                    onClick={() =>
+                      setSelectedBooking({ item: flagship, variantId: flagshipChosenVariant })
+                    }
+                    className="btn-gold-luxury rounded-full px-4 py-3.5 text-center text-xs font-extrabold uppercase tracking-wider sm:col-span-2"
                   >
                     {t(lang, 'bookThis')}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowVoiceModal(true)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--ring)]/60 bg-[var(--ring)]/10 px-4 py-3 text-xs font-bold text-[var(--ring)] transition hover:bg-[var(--ring)]/20"
+                  >
+                    <Mic size={14} />
+                    <span className="truncate">{t(lang, 'speakToAiBtn')}</span>
+                  </button>
+
                   <a
                     href={waHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-full border border-[var(--border)] px-4 py-3.5 text-center text-xs font-bold transition hover:border-[var(--ring)]"
+                    className="inline-flex items-center justify-center rounded-full border border-[var(--border)] bg-[var(--muted)]/50 px-4 py-3 text-center text-xs font-bold transition hover:border-[var(--ring)]"
                   >
                     {t(lang, 'askWa')}
                   </a>
@@ -275,60 +365,100 @@ export default function CatalogClient({
               </div>
             </div>
           )}
-
-          {/* Mobile-only airport & payment badges */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] opacity-70 lg:hidden">
-            <span>
-              <bdi dir="ltr">{market.airport}</bdi> · {t(lang, 'vipDesk')}
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {market.payBadges.map((b) => (
-                <span
-                  key={b}
-                  className="rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 font-medium"
-                >
-                  <bdi dir="ltr">{b}</bdi>
-                </span>
-              ))}
-            </div>
-          </div>
         </div>
 
-        {/* Desktop-only large editorial hero image */}
-        <div className="relative hidden lg:block">
-          <img
-            src={flagship?.image || '/images/yacht-hero.webp'}
-            alt={flagship?.name || brandName}
-            className="h-[510px] w-full rounded-[1.5rem] object-cover shadow-2xl"
-          />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] opacity-70">
-            <span>
-              <bdi dir="ltr">{market.airport}</bdi> · {t(lang, 'vipDesk')}
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {market.payBadges.map((b) => (
-                <span
-                  key={b}
-                  className="rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 font-medium"
-                >
-                  <bdi dir="ltr">{b}</bdi>
+        {/* Desktop Cinematic Framed Visual Showcase */}
+        <div className="relative hidden lg:col-span-6 lg:block">
+          <div className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-gradient-to-tr from-[#dec084]/20 via-transparent to-sky-500/10 blur-2xl" />
+          <div className="relative overflow-hidden rounded-[1.85rem] border border-[var(--border)] shadow-2xl">
+            <img
+              src={flagship?.image || '/images/yacht-hero.webp'}
+              alt={flagship?.name || brandName}
+              className="h-[545px] w-full object-cover transition duration-700 hover:scale-[1.03]"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+
+            {/* Top Floating Live Availability Pill */}
+            {flagship && (
+              <div className="absolute end-4 top-4 flex items-center gap-2 rounded-full border border-emerald-400/35 bg-black/70 px-3.5 py-1.5 text-xs font-bold text-emerald-300 backdrop-blur-xl">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                <span>
+                  <bdi dir="ltr">
+                    {flagshipOpenVariants.length}/{flagship.variants.length}
+                  </bdi>{' '}
+                  · {t(lang, 'availableNow')}
                 </span>
-              ))}
+              </div>
+            )}
+
+            {/* Bottom Glass Overlay Bar */}
+            <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-black/65 px-4 py-3 text-xs text-white backdrop-blur-xl">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#ebd197]">
+                  <bdi dir="ltr">{market.airport}</bdi> · {t(lang, 'vipDesk')}
+                </p>
+                <p className="font-serif-display text-lg font-semibold">{flagship?.name}</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {market.payBadges.map((b) => (
+                  <span
+                    key={b}
+                    className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold"
+                  >
+                    <bdi dir="ltr">{b}</bdi>
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Verified Fleet & Per-Color/Unit Live Availability Grid */}
-      <section id="collection" className="mx-auto max-w-6xl scroll-mt-28 px-4 pb-12 pt-4 sm:px-6">
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)] rtl:tracking-normal">
-          {t(lang, 'collection')}
-        </p>
-        <h2 className="font-serif-display mt-1.5 text-3xl font-semibold sm:text-4xl">
-          {t(lang, 'collectionTitle')}
-        </h2>
+      {/* 4-Pillar VIP Direct Guarantee Strip */}
+      <section className="mx-auto max-w-6xl px-4 pb-10 sm:px-6">
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { icon: Crown, title: t(lang, 'pillar1Title'), desc: t(lang, 'pillar1Desc') },
+            { icon: Zap, title: t(lang, 'pillar2Title'), desc: t(lang, 'pillar2Desc') },
+            { icon: PhoneCall, title: t(lang, 'pillar3Title'), desc: t(lang, 'pillar3Desc') },
+            { icon: ShieldCheck, title: t(lang, 'pillar4Title'), desc: t(lang, 'pillar4Desc') },
+          ].map((p, idx) => {
+            const Icon = p.icon
+            return (
+              <div key={idx} className="luxury-card p-4 sm:p-5">
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--ring)]/35 bg-[var(--ring)]/10 text-[var(--ring)]">
+                  <Icon size={17} />
+                </div>
+                <h3 className="mt-3 text-sm font-bold">{p.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed opacity-70">{p.desc}</p>
+              </div>
+            )
+          })}
+        </div>
+      </section>
 
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Verified Fleet & Per-Color/Unit Live Availability Grid */}
+      <section id="collection" className="mx-auto max-w-6xl scroll-mt-28 px-4 pb-12 pt-2 sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)] rtl:tracking-normal">
+              {t(lang, 'collection')}
+            </p>
+            <h2 className="font-serif-display mt-1 text-3xl font-semibold sm:text-4xl">
+              {t(lang, 'collectionTitle')}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowVoiceModal(true)}
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--ring)]/50 bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--ring)] transition hover:bg-[var(--ring)]/15"
+          >
+            <Sparkles size={14} />
+            <span>{t(lang, 'speakToAiBtn')}</span>
+          </button>
+        </div>
+
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {(items.length > 1 && flagship ? items.filter((i) => i.id !== flagship.id) : items).map((item) => {
             const openVariants = getOpenVariants(item)
             const allBooked = openVariants.length === 0
@@ -345,35 +475,38 @@ export default function CatalogClient({
                     <img
                       src={item.image}
                       alt={item.name}
-                      className="h-48 w-full object-cover transition duration-500 group-hover:scale-105"
+                      className="h-56 w-full object-cover transition duration-700 group-hover:scale-105"
                       loading="lazy"
                     />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
                     {allBooked ? (
-                      <span className="absolute end-3 top-3 rounded-full bg-neutral-900/90 px-3 py-1 text-[11px] font-bold text-amber-200">
+                      <span className="absolute end-3 top-3 rounded-full border border-amber-300/30 bg-neutral-950/90 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md">
                         {t(lang, 'reservedSlot')}
                       </span>
                     ) : (
-                      <span className="absolute end-3 top-3 rounded-full bg-emerald-950/90 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                      <span className="absolute end-3 top-3 rounded-full border border-emerald-400/35 bg-emerald-950/90 px-3 py-1 text-[11px] font-bold text-emerald-300 backdrop-blur-md">
                         <bdi dir="ltr">
                           {openVariants.length}/{item.variants.length}
                         </bdi>{' '}
                         · {t(lang, 'availableNow')}
                       </span>
                     )}
+                    <span className="absolute bottom-3 start-3 rounded-full border border-white/20 bg-black/60 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md">
+                      {item.capacityLabel[lang]}
+                    </span>
                   </div>
 
                   <div className="p-5 pb-3">
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ring)]">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ring)]">
                       <span className="truncate">{item.tag[lang]}</span>
                     </div>
-                    <h3 className="font-serif-display mt-1 text-xl font-semibold leading-snug">
+                    <h3 className="font-serif-display mt-1 text-2xl font-semibold leading-snug">
                       {item.name}
                     </h3>
-                    <p className="mt-1 text-xs opacity-75">{item.capacityLabel[lang]}</p>
-                    <p className="mt-1.5 text-xs leading-relaxed opacity-70">{item.specs[lang]}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed opacity-75">{item.specs[lang]}</p>
 
                     {/* Per-Color / Per-Unit Live Availability Chips */}
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="mt-3.5 flex flex-wrap gap-1.5">
                       {item.variants.map((v) => {
                         const lockInfo = lockedVariantKeys[`${item.id}:${v.id}`]
                         const open = v.status === 'available' && !lockInfo
@@ -392,16 +525,16 @@ export default function CatalogClient({
                                 : `${v.label[lang]} — ${t(lang, 'bookedShort')}`
                             }
                             className={
-                              'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition ' +
+                              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold transition ' +
                               (!open
-                                ? 'cursor-not-allowed border-[var(--border)] opacity-45 line-through'
+                                ? 'cursor-not-allowed border-[var(--border)] opacity-40 line-through'
                                 : isSelected
-                                ? 'border-[var(--ring)] bg-[var(--muted)] text-[var(--foreground)]'
+                                ? 'border-[var(--ring)] bg-[var(--ring)]/15 text-[var(--foreground)]'
                                 : 'border-[var(--border)] opacity-80 hover:border-[var(--ring)]')
                             }
                           >
                             <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/25"
+                              className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/30"
                               style={{ backgroundColor: v.colorHex }}
                             />
                             <span className="max-w-[140px] truncate">{v.label[lang]}</span>
@@ -413,17 +546,17 @@ export default function CatalogClient({
                 </div>
 
                 <div className="px-5 pb-5 pt-2">
-                  <div className="border-t border-[var(--border)] pt-3">
-                    <p className="text-lg font-bold">
-                      <bdi dir="ltr">{formatCardPrice(item.basePriceCents, item.currency)}</bdi>{' '}
-                      <span className="text-xs font-normal opacity-60">
-                        (<bdi dir="ltr">~${item.baseUsd.toLocaleString()}</bdi>) {niche.unitLabel[lang]}
-                      </span>
+                  <div className="flex items-baseline justify-between border-t border-[var(--border)] pt-3.5">
+                    <p className="text-xl font-extrabold">
+                      <bdi dir="ltr">{formatCardPrice(item.basePriceCents, item.currency)}</bdi>
                     </p>
+                    <span className="text-xs opacity-65">
+                      (<bdi dir="ltr">~${item.baseUsd.toLocaleString()}</bdi>) {niche.unitLabel[lang]}
+                    </span>
                   </div>
 
                   {allBooked ? (
-                    <div className="mt-3 rounded-full border border-[var(--border)] bg-[var(--muted)] py-2.5 text-center text-xs font-semibold opacity-75">
+                    <div className="mt-3.5 rounded-full border border-[var(--border)] bg-[var(--muted)] py-3 text-center text-xs font-semibold opacity-75">
                       {item.nextFreeLabel?.[lang]
                         ? `${t(lang, 'nextFree')} ${item.nextFreeLabel[lang]}`
                         : t(lang, 'reservedSlot')}
@@ -434,7 +567,7 @@ export default function CatalogClient({
                       onClick={() =>
                         setSelectedBooking({ item, variantId: activeVariantId })
                       }
-                      className="mt-3 w-full rounded-full bg-[var(--accent)] py-3 text-xs font-bold uppercase tracking-wider text-[var(--accent-foreground)] transition hover:opacity-95"
+                      className="btn-gold-luxury mt-3.5 w-full rounded-full py-3 text-xs font-extrabold uppercase tracking-wider"
                     >
                       {t(lang, 'book')}
                     </button>
@@ -446,11 +579,69 @@ export default function CatalogClient({
         </div>
       </section>
 
+      {/* Interactive 360° / 3D Showroom Section */}
+      {active3dItem && active3dItem.sketchfabId && (
+        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+          <div className="luxury-card p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
+                  <Compass size={13} />
+                  <span>{t(lang, 'showroomBadge')}</span>
+                </p>
+                <h2 className="font-serif-display mt-1 text-2xl font-semibold sm:text-3xl">
+                  {t(lang, 'showroomTitle')}
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {showroomItems.map((it) => (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => {
+                      if (it.id !== active3dItem.id) {
+                        setIframeLoaded(false)
+                        setActive3dId(it.id)
+                      }
+                    }}
+                    className={
+                      'rounded-full border px-3 py-1.5 text-xs font-bold transition ' +
+                      (it.id === active3dItem.id
+                        ? 'btn-gold-luxury border-transparent'
+                        : 'border-[var(--border)] bg-[var(--muted)]/60 opacity-80 hover:opacity-100')
+                    }
+                  >
+                    {it.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative mt-5 h-[340px] w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-black sm:h-[430px]">
+              {!iframeLoaded && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#08090d] text-xs text-[var(--ring)]">
+                  <span className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--ring)] border-t-transparent" />
+                  <span>{t(lang, 'showroomLoading')}</span>
+                </div>
+              )}
+              <iframe
+                key={active3dItem.sketchfabId}
+                title={active3dItem.name}
+                src={`https://sketchfab.com/models/${active3dItem.sketchfabId}/embed?autostart=0&ui_theme=dark&dnt=1`}
+                onLoad={() => setIframeLoaded(true)}
+                allow="autoplay; fullscreen; xr-spatial-tracking"
+                className="h-full w-full border-0"
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Clean RTL-safe Footer */}
-      <footer className="mx-auto max-w-6xl border-t border-[var(--border)] px-4 pb-8 pt-6 text-xs opacity-70 sm:px-6 md:pe-44">
+      <footer className="mx-auto max-w-6xl border-t border-[var(--border)] px-4 pb-8 pt-6 text-xs opacity-75 sm:px-6 md:pe-44">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="font-semibold">{brandName}</span> · {market.city[lang]},{' '}
+            <span className="font-semibold text-[var(--ring)]">{brandName}</span> · {market.city[lang]},{' '}
             {market.country[lang]} ·{' '}
             <a href={`tel:+${waDigits}`} className="underline">
               <bdi dir="ltr">+{waDigits}</bdi>
@@ -461,14 +652,16 @@ export default function CatalogClient({
         {isDemoCatalog && <p className="mt-3 text-[11px] opacity-60">{t(lang, 'demoNote')}</p>}
       </footer>
 
-      {/* Mobile Sticky Conversion Bar */}
-      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-3 gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)]/95 p-1.5 shadow-xl backdrop-blur-xl md:hidden">
-        <a
-          href={`tel:+${waDigits}`}
-          className="truncate rounded-full px-2 py-2.5 text-center text-[11px] font-bold"
+      {/* Mobile Sticky Glass Conversion Bar */}
+      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-3 gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card-solid)]/95 p-1.5 shadow-2xl backdrop-blur-2xl md:hidden">
+        <button
+          type="button"
+          onClick={() => setShowVoiceModal(true)}
+          className="inline-flex items-center justify-center gap-1 truncate rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-2.5 text-center text-[11px] font-bold text-[var(--ring)]"
         >
-          {t(lang, 'call')}
-        </a>
+          <Mic size={13} />
+          <span className="truncate">{t(lang, 'voiceShortBtn')}</span>
+        </button>
         <a
           href={waHref}
           target="_blank"
@@ -479,14 +672,16 @@ export default function CatalogClient({
         </a>
         <button
           type="button"
-          onClick={() => flagship && setSelectedBooking({ item: flagship })}
-          className="truncate rounded-full bg-[var(--accent)] px-2.5 py-2.5 text-center text-[11px] font-bold uppercase text-[var(--accent-foreground)]"
+          onClick={() =>
+            flagship && setSelectedBooking({ item: flagship, variantId: flagshipChosenVariant })
+          }
+          className="btn-gold-luxury truncate rounded-full px-2.5 py-2.5 text-center text-[11px] font-extrabold uppercase"
         >
           {t(lang, 'book')}
         </button>
       </nav>
 
-      {/* Floating 24/7 Strict-Guardrail AI Concierge */}
+      {/* Floating 24/7 Strict-Guardrail AI Chat Concierge */}
       <AiConciergeWidget
         lang={lang}
         niche={niche.id}
@@ -497,6 +692,29 @@ export default function CatalogClient({
         messages={aiMessages}
         onMessagesChange={setAiMessages}
       />
+
+      {/* Live Voice AI & 15-Second Phone Callback Modal */}
+      {showVoiceModal && flagship && (
+        <VoiceConciergeModal
+          lang={lang}
+          niche={niche.id}
+          market={market.id}
+          brandName={brandName}
+          phonePlaceholder={market.phonePlaceholder}
+          flagshipName={flagship.name}
+          currency={flagship.currency}
+          totalCents={flagship.basePriceCents}
+          depositCents={Math.round(flagship.basePriceCents * 0.2)}
+          operatorId={operatorId}
+          lockedItemIds={lockedItemIds}
+          messages={aiMessages}
+          onMessagesChange={setAiMessages}
+          onReserveNow={() =>
+            setSelectedBooking({ item: flagship, variantId: flagshipChosenVariant })
+          }
+          onClose={() => setShowVoiceModal(false)}
+        />
+      )}
 
       {/* 2-Step Booking + 15-Min Hold + Payment Link + Receipt Upload + WhatsApp+AI Export Modal */}
       {selectedBooking && (

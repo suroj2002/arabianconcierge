@@ -21,8 +21,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const cookieStore = cookies()
   const rawLang = cookieStore.get('lang')?.value
   const lang = rawLang === 'ru' || rawLang === 'ar' ? rawLang : 'en'
-  // Default to warm Light Editorial (#faf6ef) for maximum day/mobile trust; user can toggle Dark Cinematic anytime
-  const theme = cookieStore.get('theme')?.value === 'dark' ? 'dark' : 'light'
+  // Default to Cinematic Obsidian & Liquid Champagne Gold ('dark') for instant GCC luxury WOW impact; user can toggle Light anytime
+  const theme = cookieStore.get('theme')?.value === 'light' ? 'light' : 'dark'
 
   return (
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-theme={theme} suppressHydrationWarning>

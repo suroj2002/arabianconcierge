@@ -3,14 +3,34 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Check, Copy, Edit3, ExternalLink, Eye, EyeOff, Lock, Plus, ShieldCheck, Trash2, Unlock } from 'lucide-react'
+import {
+  Check,
+  Copy,
+  Edit3,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Lock,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Unlock,
+} from 'lucide-react'
 import { getSupabaseBrowserClient, isBrowserSupabaseConfigured } from '@/lib/supabase/client'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getFallbackCatalog } from '@/lib/catalog-fallback'
 import { ta } from '@/lib/i18n-admin'
+import {
+  computeCallAnalytics,
+  getSeedVoiceCalls,
+  type CallAnalyticsSummary,
+  type VoiceCallRecord,
+} from '@/lib/voice-calls-store'
+import AdminCallCenterView from '@/components/AdminCallCenterView'
 import type { Lang, MarketId, NicheId, OperatorPaymentMode } from '@/lib/types/database'
 
-type AdminTab = 'bookings' | 'fleet' | 'settings' | 'security'
+type AdminTab = 'analytics' | 'calls' | 'bookings' | 'fleet' | 'settings' | 'security'
 
 type BookingRow = {
   id: string
@@ -138,10 +158,23 @@ function getInitialSandboxData(): {
 export default function AdminDashboardPage() {
   const router = useRouter()
   const [lang, setLang] = useState<Lang>('en')
-  const [tab, setTab] = useState<AdminTab>('bookings')
+  const [tab, setTab] = useState<AdminTab>('analytics')
   const [sandboxMode, setSandboxMode] = useState(false)
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'awaiting' | 'locked' | 'released'>('all')
+
+  const [voiceCalls, setVoiceCalls] = useState<VoiceCallRecord[]>(() => getSeedVoiceCalls())
+  const [callAnalytics, setCallAnalytics] = useState<CallAnalyticsSummary>(() =>
+    computeCallAnalytics(getSeedVoiceCalls())
+  )
+  const [apiReadiness, setApiReadiness] = useState({
+    geminiLive: true,
+    vapiVoice: false,
+    elevenLabs: false,
+    twilioTelephony: false,
+    whatsappCloud: false,
+    nowPaymentsCrypto: false,
+  })
 
   const [bookings, setBookings] = useState<BookingRow[]>([])
   const [fleet, setFleet] = useState<FleetRow[]>([])
@@ -244,6 +277,17 @@ export default function AdminDashboardPage() {
       router.replace('/admin/login')
       return
     }
+
+    // Load recorded AI voice calls & conversion analytics
+    try {
+      const cRes = await fetch('/api/admin/calls', { cache: 'no-store' })
+      const cJson = await cRes.json().catch(() => null)
+      if (cRes.ok && cJson?.data?.calls) {
+        setVoiceCalls(cJson.data.calls)
+        if (cJson.data.analytics) setCallAnalytics(cJson.data.analytics)
+        if (cJson.data.apiReadiness) setApiReadiness(cJson.data.apiReadiness)
+      }
+    } catch {}
 
     if (!isBrowserSupabaseConfigured()) {
       setSandboxMode(true)
@@ -698,10 +742,11 @@ export default function AdminDashboardPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-6">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-5">
+      <header className="luxury-card flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)]">
-            {ta(lang, 'eyebrow')}
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)]">
+            <Sparkles size={13} />
+            <span>{ta(lang, 'eyebrow')}</span>
           </p>
           <h1 className="font-serif-display mt-0.5 text-3xl font-semibold sm:text-4xl">
             {operator.brand_name || 'Operator Desk'}
@@ -709,16 +754,16 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--card)] p-0.5">
+          <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--muted)]/60 p-0.5">
             {(['en', 'ru', 'ar'] as Lang[]).map((l) => (
               <button
                 key={l}
                 type="button"
                 onClick={() => switchAdminLang(l)}
                 className={
-                  'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ' +
+                  'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase transition ' +
                   (l === lang
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                    ? 'btn-gold-luxury'
                     : 'opacity-70 hover:opacity-100')
                 }
               >
@@ -728,7 +773,7 @@ export default function AdminDashboardPage() {
           </div>
           <Link
             href={liveBrandedUrl}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)]"
+            className="btn-gold-luxury inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
           >
             <span>{ta(lang, 'liveFront')}</span>
             <ExternalLink size={13} />
@@ -736,7 +781,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={signOut}
-            className="rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold"
+            className="rounded-full border border-[var(--border)] bg-[var(--muted)]/50 px-4 py-2 text-xs font-bold transition hover:border-[var(--ring)]"
           >
             {ta(lang, 'signOut')}
           </button>
@@ -755,25 +800,73 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* 4 Clean KPI Cards */}
-      <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          [ta(lang, 'statTotalItems'), counts.totalItems],
-          [ta(lang, 'statAvailable'), counts.availItems],
-          [ta(lang, 'statAwaiting'), counts.awaiting],
-          [ta(lang, 'statLocked'), counts.locked],
-        ].map(([label, val]) => (
-          <div key={label as string} className="luxury-card p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider opacity-65">{label}</p>
-            <p className="mt-1 text-2xl font-bold">{val}</p>
+      {/* 4 Executive AI Call-Center & Revenue KPI Cards */}
+      <section className="mt-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <div className="luxury-card p-4 sm:p-5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ring)]">
+            {ta(lang, 'kpiTotalCalls')}
+          </p>
+          <p className="mt-1.5 text-3xl font-extrabold">
+            <bdi dir="ltr">{callAnalytics.totalCalls}</bdi>
+          </p>
+          <p className="mt-1 text-[11px] opacity-65">
+            {ta(lang, 'statAvailable')}: <bdi dir="ltr">{counts.availItems}/{counts.totalItems}</bdi>
+          </p>
+        </div>
+
+        <div className="luxury-card border-emerald-500/25 p-4 sm:p-5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+            {ta(lang, 'kpiPurchased')}
+          </p>
+          <div className="mt-1.5 flex items-baseline gap-2">
+            <p className="text-3xl font-extrabold text-emerald-400">
+              <bdi dir="ltr">{callAnalytics.purchasedCount}</bdi>
+            </p>
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+              <bdi dir="ltr">{callAnalytics.conversionRatePct}%</bdi>
+            </span>
           </div>
-        ))}
+          <p className="mt-1 text-[11px] opacity-65">
+            {ta(lang, 'statLocked')}: <bdi dir="ltr">{counts.locked}</bdi>
+          </p>
+        </div>
+
+        <div className="luxury-card border-rose-500/25 p-4 sm:p-5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
+            {ta(lang, 'kpiRejected')}
+          </p>
+          <p className="mt-1.5 text-3xl font-extrabold text-rose-400">
+            <bdi dir="ltr">{callAnalytics.rejectedCount}</bdi>
+          </p>
+          <p className="mt-1 truncate text-[11px] opacity-65">
+            {ta(lang, 'callsFilterThinking')}: <bdi dir="ltr">{callAnalytics.thinkingCount}</bdi>
+          </p>
+        </div>
+
+        <div className="luxury-card p-4 sm:p-5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ring)]">
+            {ta(lang, 'kpiRevenueSaved')}
+          </p>
+          <p className="mt-1.5 text-2xl font-extrabold sm:text-3xl">
+            <bdi dir="ltr">
+              {formatAdminMoney(callAnalytics.capturedRevenueCents, callAnalytics.currency)}
+            </bdi>
+          </p>
+          <p className="mt-1 text-[11px] opacity-65">
+            {ta(lang, 'deposit20')}:{' '}
+            <bdi dir="ltr">
+              {formatAdminMoney(callAnalytics.capturedDepositCents, callAnalytics.currency)}
+            </bdi>
+          </p>
+        </div>
       </section>
 
-      {/* Clean 4-Tab Navigation */}
+      {/* Executive 6-Tab Navigation */}
       <nav className="mt-6 flex flex-wrap gap-2">
         {(
           [
+            ['analytics', `📊 ${ta(lang, 'tabAnalytics')}`],
+            ['calls', `🎙️ ${ta(lang, 'tabCalls')} (${voiceCalls.length})`],
             ['bookings', `${ta(lang, 'tabBookings')} (${bookings.length})`],
             ['fleet', `${ta(lang, 'tabFleet')} (${fleet.length})`],
             ['settings', ta(lang, 'tabSettings')],
@@ -785,16 +878,37 @@ export default function AdminDashboardPage() {
             type="button"
             onClick={() => setTab(id)}
             className={
-              'rounded-full px-5 py-2.5 text-xs font-bold transition ' +
+              'rounded-full px-4 py-2.5 text-xs font-extrabold transition sm:px-5 ' +
               (tab === id
-                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                : 'border border-[var(--border)] bg-[var(--card)] opacity-80 hover:opacity-100')
+                ? 'btn-gold-luxury'
+                : 'border border-[var(--border)] bg-[var(--card)] opacity-80 hover:border-[var(--ring)] hover:opacity-100')
             }
           >
             {label}
           </button>
         ))}
       </nav>
+
+      {/* TAB 1: EXECUTIVE ANALYTICS, FUNNEL & REJECTION REASONS CHARTS */}
+      {tab === 'analytics' && (
+        <AdminCallCenterView
+          mode="analytics"
+          lang={lang}
+          calls={voiceCalls}
+          analytics={callAnalytics}
+          onOpenCallsTab={() => setTab('calls')}
+        />
+      )}
+
+      {/* TAB 2: RECORDED AI AUDIO CALLS, WAVEFORM PLAYER & TRANSCRIPTS */}
+      {tab === 'calls' && (
+        <AdminCallCenterView
+          mode="calls"
+          lang={lang}
+          calls={voiceCalls}
+          analytics={callAnalytics}
+        />
+      )}
 
       {/* TAB 1: BOOKINGS & 1-CLICK SMS VERIFY */}
       {tab === 'bookings' && (
@@ -1324,19 +1438,23 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            {/* Live Status of All Payment Systems */}
+            {/* Live Status of All Omnichannel AI, Telephony & Payment Systems */}
             <div className="mt-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-[var(--ring)]">
-                {ta(lang, 'gatewaysTitle')}
+                {ta(lang, 'apiHubTitle')}
               </p>
               <p className="mt-0.5 text-[11px] leading-relaxed opacity-70">{ta(lang, 'gatewaysSub')}</p>
               <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 {[
+                  { name: 'Gemini Live Voice & Chat AI', ok: apiReadiness.geminiLive },
+                  { name: 'Telegram 1-Click SMS Shield Bot', ok: gatewayStatus.telegramBot },
                   { name: 'USDT (TRC20 / BEP20)', ok: Boolean(operator.usdt_trc20_wallet || operator.usdt_bep20_wallet || gatewayStatus.usdtEnv) },
                   { name: 'Operator Link (Ziina / Tap / Moyasar)', ok: Boolean(operator.payment_link_url) },
-                  { name: 'Stripe API (Cards / Apple Pay)', ok: gatewayStatus.stripe },
-                  { name: 'Ziina UAE Direct API', ok: gatewayStatus.ziina },
-                  { name: 'Telegram 1-Click SMS Shield Bot', ok: gatewayStatus.telegramBot },
+                  { name: 'Vapi + Twilio Outbound Phone AI', ok: apiReadiness.vapiVoice && apiReadiness.twilioTelephony },
+                  { name: 'ElevenLabs Human Voice (EN/RU/AR)', ok: apiReadiness.elevenLabs },
+                  { name: 'WhatsApp Business Cloud API', ok: apiReadiness.whatsappCloud },
+                  { name: 'NOWPayments Auto-USDT Webhook', ok: apiReadiness.nowPaymentsCrypto },
+                  { name: 'Stripe / Ziina Card API', ok: gatewayStatus.stripe || gatewayStatus.ziina },
                 ].map((gw) => (
                   <div
                     key={gw.name}

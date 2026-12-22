@@ -36,9 +36,9 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
   const theme: 'light' | 'dark' =
     urlTheme === 'dark' || urlTheme === 'light'
       ? urlTheme
-      : cookieTheme === 'dark'
-      ? 'dark'
-      : 'light'
+      : cookieTheme === 'light'
+      ? 'light'
+      : 'dark'
 
   const operatorSlug = pickParam(searchParams.operator)
   const urlNiche = pickParam(searchParams.niche)
