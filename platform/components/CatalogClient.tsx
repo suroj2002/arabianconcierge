@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Compass, Crown, Mic, PhoneCall, ShieldCheck, Sparkles, Zap } from 'lucide-react'
+import { Compass, Crown, Mic, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-fallback'
 import type { MarketId, NicheId } from '@/lib/types/database'
 import { getCurrencyDivisor } from '@/lib/utils/price'
@@ -148,9 +148,9 @@ export default function CatalogClient({
   const brandInitial = (brandName || 'A').trim().charAt(0).toUpperCase()
 
   return (
-    <main className="min-h-screen pb-28 md:pb-14">
-      {/* Floating Obsidian-Glass Header */}
-      <header className="sticky top-3 z-30 mx-3 flex items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 shadow-2xl backdrop-blur-2xl sm:mx-auto sm:max-w-6xl sm:px-5">
+    <main data-niche={niche.id} className="min-h-screen pb-28 md:pb-14">
+      {/* Floating Iridescent Pearl Header */}
+      <header className="sticky top-3 z-30 mx-3 flex items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 shadow-xl backdrop-blur-2xl sm:mx-auto sm:max-w-6xl sm:px-5">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <div className="btn-gold-luxury hidden h-9 w-9 shrink-0 items-center justify-center rounded-full font-serif-display text-base font-bold sm:flex">
             {brandInitial}
@@ -224,6 +224,12 @@ export default function CatalogClient({
                 {mp.label[lang]}
               </Link>
             ))}
+            <Link
+              href={`/admin?niche=${niche.id}&brand=${encodeURIComponent(brandName)}&sandbox=1`}
+              className="ms-1 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-emerald-700"
+            >
+              {lang === 'ru' ? 'Тест Админки' : lang === 'ar' ? 'تجربة الإدارة' : 'Try Admin'}
+            </Link>
           </div>
         </div>
       )}
@@ -238,7 +244,7 @@ export default function CatalogClient({
             </span>
           </div>
 
-          <h1 className="font-serif-display mt-3.5 text-4xl font-semibold leading-[1.06] sm:text-5xl lg:text-[3.55rem]">
+          <h1 className="foil-shimmer-text font-serif-display mt-3.5 text-4xl font-bold leading-[1.06] sm:text-5xl lg:text-[3.55rem]">
             {niche.title[lang]}
           </h1>
           <p className="mt-3.5 max-w-xl text-sm leading-relaxed opacity-80 sm:text-[15px]">
@@ -367,73 +373,69 @@ export default function CatalogClient({
           )}
         </div>
 
-        {/* Desktop Cinematic Framed Visual Showcase */}
+        {/* Desktop Iridescent Framed Visual Showcase */}
         <div className="relative hidden lg:col-span-6 lg:block">
-          <div className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-gradient-to-tr from-[#dec084]/20 via-transparent to-sky-500/10 blur-2xl" />
-          <div className="relative overflow-hidden rounded-[1.85rem] border border-[var(--border)] shadow-2xl">
-            <img
-              src={flagship?.image || '/images/yacht-hero.webp'}
-              alt={flagship?.name || brandName}
-              className="h-[545px] w-full object-cover transition duration-700 hover:scale-[1.03]"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+          <div className="iridescent-frame">
+            <div className="relative overflow-hidden rounded-[1.78rem] bg-black">
+              <img
+                src={flagship?.image || '/images/yacht-hero.webp'}
+                alt={flagship?.name || brandName}
+                className="h-[545px] w-full object-cover transition duration-700 hover:scale-[1.03]"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10" />
 
-            {/* Top Floating Live Availability Pill */}
-            {flagship && (
-              <div className="absolute end-4 top-4 flex items-center gap-2 rounded-full border border-emerald-400/35 bg-black/70 px-3.5 py-1.5 text-xs font-bold text-emerald-300 backdrop-blur-xl">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                <span>
-                  <bdi dir="ltr">
-                    {flagshipOpenVariants.length}/{flagship.variants.length}
-                  </bdi>{' '}
-                  · {t(lang, 'availableNow')}
-                </span>
-              </div>
-            )}
-
-            {/* Bottom Glass Overlay Bar */}
-            <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-black/65 px-4 py-3 text-xs text-white backdrop-blur-xl">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#ebd197]">
-                  <bdi dir="ltr">{market.airport}</bdi> · {t(lang, 'vipDesk')}
-                </p>
-                <p className="font-serif-display text-lg font-semibold">{flagship?.name}</p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {market.payBadges.map((b) => (
-                  <span
-                    key={b}
-                    className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold"
-                  >
-                    <bdi dir="ltr">{b}</bdi>
+              {/* Top Floating Live Availability Pill */}
+              {flagship && (
+                <div className="hero-float-card absolute end-4 top-4 z-10 flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-extrabold text-emerald-700">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                  <span>
+                    <bdi dir="ltr">
+                      {flagshipOpenVariants.length}/{flagship.variants.length}
+                    </bdi>{' '}
+                    · {t(lang, 'availableNow')}
                   </span>
-                ))}
+                </div>
+              )}
+
+              {/* Bottom High-Contrast Pearl Overlay Card */}
+              <div className="hero-float-card absolute inset-x-4 bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-xs">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#9a7024]">
+                    <bdi dir="ltr">{market.airport}</bdi> · {t(lang, 'vipDesk')}
+                  </p>
+                  <p className="font-serif-display text-xl font-bold text-[#14110c]">{flagship?.name}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {market.payBadges.map((b) => (
+                    <span
+                      key={b}
+                      className="rounded-full border border-[#e0d3b8] bg-[#f7f2e7] px-2.5 py-1 text-[11px] font-bold text-[#4a4235]"
+                    >
+                      <bdi dir="ltr">{b}</bdi>
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4-Pillar VIP Direct Guarantee Strip */}
-      <section className="mx-auto max-w-6xl px-4 pb-10 sm:px-6">
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { icon: Crown, title: t(lang, 'pillar1Title'), desc: t(lang, 'pillar1Desc') },
-            { icon: Zap, title: t(lang, 'pillar2Title'), desc: t(lang, 'pillar2Desc') },
-            { icon: PhoneCall, title: t(lang, 'pillar3Title'), desc: t(lang, 'pillar3Desc') },
-            { icon: ShieldCheck, title: t(lang, 'pillar4Title'), desc: t(lang, 'pillar4Desc') },
-          ].map((p, idx) => {
-            const Icon = p.icon
-            return (
-              <div key={idx} className="luxury-card p-4 sm:p-5">
-                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--ring)]/35 bg-[var(--ring)]/10 text-[var(--ring)]">
-                  <Icon size={17} />
-                </div>
-                <h3 className="mt-3 text-sm font-bold">{p.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed opacity-70">{p.desc}</p>
-              </div>
-            )
-          })}
+      {/* Minimal Luxury Client Trust Line (Internal tech features moved to Admin Panel) */}
+      <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+        <div className="luxury-panel flex flex-wrap items-center justify-center gap-x-8 gap-y-2.5 rounded-full px-6 py-3.5 text-xs font-semibold">
+          <span className="inline-flex items-center gap-2">
+            <ShieldCheck size={14} className="text-emerald-600" />
+            <span>{lang === 'ru' ? '0% комиссии брокера' : lang === 'ar' ? '0% عمولة وسيط' : '0% broker commission'}</span>
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <Zap size={14} className="text-[var(--ring)]" />
+            <span>{lang === 'ru' ? 'Мгновенный QR-ваучер' : lang === 'ar' ? 'قسيمة QR فورية' : 'Instant QR voucher'}</span>
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <Crown size={14} className="text-[var(--ring)]" />
+            <span>{lang === 'ru' ? 'Бесплатная отмена за 24 ч' : lang === 'ar' ? 'إلغاء مجاني قبل 24 ساعة' : 'Free cancellation 24h prior'}</span>
+          </span>
         </div>
       </section>
 

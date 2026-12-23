@@ -1,0 +1,31 @@
+services:
+  app:
+    build: .
+    container_name: ac-private-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.local
+    volumes:
+      - ac_private_uploads:/data/uploads
+      - ac_private_audio:/data/audio
+    depends_on:
+      - db
+
+  db:
+    image: postgres:16-alpine
+    container_name: ac-private-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-concierge}
+      POSTGRES_USER: ${POSTGRES_USER:-concierge_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_strong_password}
+    volumes:
+      - ac_private_db:/var/lib/postgresql/data
+      - ./supabase/schema_v5_ai_sales.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+
+volumes:
+  ac_private_db:
+  ac_private_uploads:
+  ac_private_audio:

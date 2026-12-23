@@ -5,6 +5,7 @@ import { CheckCircle2, Mic, MicOff, PhoneCall, Send, Sparkles, Volume2, X } from
 import type { MarketId, NicheId } from '@/lib/types/database'
 import type { ChatHistoryEntry } from './BookingModal'
 import { t, type Lang } from '@/lib/i18n-ui'
+import { loadSandboxState, type VoiceTierId } from '@/lib/sandbox-store'
 
 interface VoiceConciergeModalProps {
   lang: Lang
@@ -42,7 +43,12 @@ export default function VoiceConciergeModal({
   onClose,
 }: VoiceConciergeModalProps) {
   const [activeTab, setActiveTab] = useState<'live' | 'callback'>('live')
+  const [voiceTier, setVoiceTier] = useState<VoiceTierId>('vip')
   const [listening, setListening] = useState(false)
+
+  useEffect(() => {
+    setVoiceTier(loadSandboxState().voiceTier)
+  }, [])
   const [speaking, setSpeaking] = useState(false)
   const [thinking, setThinking] = useState(false)
   const [textInput, setTextInput] = useState('')
@@ -264,9 +270,14 @@ export default function VoiceConciergeModal({
         {/* Luxury Top Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--muted)]/60 px-5 py-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
-              <Sparkles size={13} />
-              <span>{brandName}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
+                <Sparkles size={13} />
+                <span>{brandName}</span>
+              </div>
+              <span className="rounded-full border border-[var(--border)] bg-[var(--card-solid)] px-2.5 py-0.5 text-[10px] font-extrabold">
+                {voiceTier === 'eco' ? '⚡ Google Eco AI' : '👑 Ultra-Human VIP'}
+              </span>
             </div>
             <h3 className="font-serif-display mt-0.5 text-2xl font-semibold leading-tight">
               {t(lang, 'voiceModalTitle')}

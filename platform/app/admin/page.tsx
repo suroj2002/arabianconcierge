@@ -28,9 +28,10 @@ import {
   type VoiceCallRecord,
 } from '@/lib/voice-calls-store'
 import AdminCallCenterView from '@/components/AdminCallCenterView'
+import AdminAiBillingView from '@/components/AdminAiBillingView'
 import type { Lang, MarketId, NicheId, OperatorPaymentMode } from '@/lib/types/database'
 
-type AdminTab = 'analytics' | 'calls' | 'bookings' | 'fleet' | 'settings' | 'security'
+type AdminTab = 'analytics' | 'ai_billing' | 'calls' | 'bookings' | 'fleet' | 'settings' | 'security'
 
 type BookingRow = {
   id: string
@@ -866,6 +867,7 @@ export default function AdminDashboardPage() {
         {(
           [
             ['analytics', `📊 ${ta(lang, 'tabAnalytics')}`],
+            ['ai_billing', lang === 'ru' ? '💳 AI Баланс и База' : lang === 'ar' ? '💳 رصيد AI والقاعدة' : '💳 AI Balance & Rules'],
             ['calls', `🎙️ ${ta(lang, 'tabCalls')} (${voiceCalls.length})`],
             ['bookings', `${ta(lang, 'tabBookings')} (${bookings.length})`],
             ['fleet', `${ta(lang, 'tabFleet')} (${fleet.length})`],
@@ -897,6 +899,15 @@ export default function AdminDashboardPage() {
           calls={voiceCalls}
           analytics={callAnalytics}
           onOpenCallsTab={() => setTab('calls')}
+        />
+      )}
+
+      {/* TAB 1B: AI VOICE BALANCE, 2-TIER ENGINE, CLEAN TOP-UP, VERIFIED UPSELLS & KNOWLEDGE BASE */}
+      {tab === 'ai_billing' && (
+        <AdminAiBillingView
+          lang={lang}
+          niche={operator.niche || 'yacht'}
+          onNotify={(msg) => setNotice(msg)}
         />
       )}
 

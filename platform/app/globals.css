@@ -2,41 +2,86 @@
 @tailwind components;
 @tailwind utilities;
 
+@property --border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Default: Bright Sunlit Iridescent Pearl & 24K Champagne Gold */
 :root,
+[data-theme='light'] {
+  --background: #fcfaf5;
+  --foreground: #17140f;
+  --card: rgba(255, 255, 255, 0.94);
+  --card-solid: #fffdf9;
+  --card-foreground: #17140f;
+  --muted: #f4efe4;
+  --muted-foreground: #665d4e;
+  --accent: #b88326;
+  --accent-deep: #8f6214;
+  --accent-foreground: #ffffff;
+  --border: rgba(204, 155, 62, 0.28);
+  --input: #dfd3bd;
+  --ring: #a6741e;
+  --aurora-1: rgba(234, 179, 8, 0.24);
+  --aurora-2: rgba(56, 189, 248, 0.19);
+  --aurora-3: rgba(244, 114, 182, 0.13);
+  --bg-grad-start: #fffdf9;
+  --bg-grad-mid: #f7f3ea;
+  --bg-grad-end: #f2f8fc;
+}
+
+/* Niche-Aware Iridescent Palettes (Sunlit Mode) */
+[data-theme='light'] [data-niche='yacht'] {
+  --aurora-1: rgba(14, 165, 233, 0.24);
+  --aurora-2: rgba(45, 212, 191, 0.22);
+  --aurora-3: rgba(234, 179, 8, 0.16);
+  --ring: #0e7490;
+}
+
+[data-theme='light'] [data-niche='rental'] {
+  --aurora-1: rgba(234, 179, 8, 0.26);
+  --aurora-2: rgba(244, 114, 182, 0.16);
+  --aurora-3: rgba(56, 189, 248, 0.16);
+  --ring: #a6741e;
+}
+
+[data-theme='light'] [data-niche='stays'] {
+  --aurora-1: rgba(168, 85, 247, 0.15);
+  --aurora-2: rgba(56, 189, 248, 0.20);
+  --aurora-3: rgba(245, 158, 11, 0.20);
+  --ring: #8f6214;
+}
+
+[data-theme='light'] [data-niche='chauffeur'] {
+  --aurora-1: rgba(148, 163, 184, 0.24);
+  --aurora-2: rgba(234, 179, 8, 0.20);
+  --aurora-3: rgba(56, 189, 248, 0.16);
+  --ring: #92661b;
+}
+
+/* Optional Obsidian Dark Mode (user toggle) */
 [data-theme='dark'] {
   --background: #06070a;
   --foreground: #f6f1e7;
-  --card: rgba(16, 18, 24, 0.86);
+  --card: rgba(16, 18, 24, 0.88);
   --card-solid: #101218;
   --card-foreground: #f6f1e7;
-  --muted: rgba(26, 29, 38, 0.88);
+  --muted: rgba(26, 29, 38, 0.90);
   --muted-foreground: #a8a090;
   --accent: #dec084;
   --accent-deep: #b8924a;
   --accent-foreground: #0b0b0e;
-  --border: rgba(222, 192, 132, 0.18);
+  --border: rgba(222, 192, 132, 0.22);
   --input: rgba(255, 255, 255, 0.14);
   --ring: #dec084;
-  --aurora-1: rgba(222, 192, 132, 0.13);
-  --aurora-2: rgba(36, 98, 135, 0.12);
-}
-
-[data-theme='light'] {
-  --background: #faf6ef;
-  --foreground: #15130e;
-  --card: rgba(255, 253, 248, 0.92);
-  --card-solid: #fffdf8;
-  --card-foreground: #15130e;
-  --muted: #efe8da;
-  --muted-foreground: #696153;
-  --accent: #17140e;
-  --accent-deep: #8c6c32;
-  --accent-foreground: #faf6ef;
-  --border: rgba(158, 126, 67, 0.24);
-  --input: #dcd1be;
-  --ring: #9e7e43;
-  --aurora-1: rgba(201, 169, 110, 0.18);
-  --aurora-2: rgba(158, 126, 67, 0.08);
+  --aurora-1: rgba(222, 192, 132, 0.15);
+  --aurora-2: rgba(36, 98, 135, 0.14);
+  --aurora-3: rgba(168, 85, 247, 0.08);
+  --bg-grad-start: #06070a;
+  --bg-grad-mid: #0a0c12;
+  --bg-grad-end: #07090d;
 }
 
 html {
@@ -46,11 +91,13 @@ html {
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse 80% 50% at 15% -5%, var(--aurora-1), transparent 65%),
-    radial-gradient(ellipse 70% 45% at 88% 8%, var(--aurora-2), transparent 65%);
+    radial-gradient(ellipse 72% 48% at 10% -4%, var(--aurora-1), transparent 65%),
+    radial-gradient(ellipse 68% 46% at 90% 8%, var(--aurora-2), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 50% 95%, var(--aurora-3), transparent 70%),
+    linear-gradient(180deg, var(--bg-grad-start) 0%, var(--bg-grad-mid) 55%, var(--bg-grad-end) 100%);
   background-attachment: fixed;
   color: var(--foreground);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
   transition: background-color 0.25s ease, color 0.25s ease;
   -webkit-font-smoothing: antialiased;
 }
@@ -75,17 +122,47 @@ body {
   line-height: 1.38 !important;
 }
 
-@keyframes goldPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(222, 192, 132, 0.35), 0 12px 34px rgba(0, 0, 0, 0.35);
+@keyframes spinBorder {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+@keyframes foilFlow {
+  0% {
+    background-position: 0% 50%;
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(222, 192, 132, 0), 0 16px 42px rgba(222, 192, 132, 0.22);
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes lightSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  45%,
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes goldPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(212, 155, 53, 0.42), 0 10px 26px rgba(189, 134, 40, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 0 11px rgba(56, 189, 248, 0), 0 14px 34px rgba(56, 189, 248, 0.28);
   }
 }
 
 @keyframes soundWave {
-  0%, 100% {
+  0%,
+  100% {
     transform: scaleY(0.32);
   }
   50% {
@@ -95,21 +172,54 @@ body {
 
 @layer components {
   .luxury-card {
-    background: var(--card);
+    position: relative;
+    background:
+      linear-gradient(135deg, var(--card) 0%, var(--card-solid) 100%) padding-box,
+      conic-gradient(
+        from var(--border-angle),
+        rgba(212, 155, 53, 0.56),
+        rgba(56, 189, 248, 0.42),
+        rgba(244, 114, 182, 0.32),
+        rgba(255, 255, 255, 0.85),
+        rgba(212, 155, 53, 0.56)
+      ) border-box;
     color: var(--card-foreground);
-    border: 1px solid var(--border);
+    border: 1.5px solid transparent;
     border-radius: 1.5rem;
     overflow: hidden;
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.26s ease, box-shadow 0.26s ease;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 16px 42px rgba(145, 108, 42, 0.10), 0 3px 14px rgba(56, 189, 248, 0.05);
+    animation: spinBorder 10s linear infinite;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease;
+  }
+
+  [data-theme='dark'] .luxury-card {
+    background:
+      linear-gradient(135deg, rgba(16, 18, 24, 0.90) 0%, rgba(12, 14, 19, 0.92) 100%) padding-box,
+      conic-gradient(
+        from var(--border-angle),
+        rgba(222, 192, 132, 0.42),
+        rgba(56, 189, 248, 0.26),
+        rgba(222, 192, 132, 0.18),
+        rgba(222, 192, 132, 0.42)
+      ) border-box;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.34);
   }
 
   .luxury-card:hover {
     transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--ring) 55%, transparent);
-    box-shadow: 0 22px 56px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    box-shadow: 0 24px 56px rgba(168, 121, 38, 0.16), 0 6px 22px rgba(56, 189, 248, 0.11);
+  }
+
+  .luxury-panel {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: 1.5rem;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 14px 36px rgba(135, 104, 48, 0.08);
   }
 
   .luxury-modal {
@@ -117,20 +227,99 @@ body {
     color: var(--card-foreground);
     border: 1px solid var(--border);
     border-radius: 1.6rem;
-    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .iridescent-frame {
+    position: relative;
+    padding: 4px;
+    border-radius: 2rem;
+    background: conic-gradient(
+      from var(--border-angle),
+      #e5b55a,
+      #38bdf8,
+      #f9a8d4,
+      #fde68a,
+      #2dd4bf,
+      #e5b55a
+    );
+    animation: spinBorder 8s linear infinite;
+    box-shadow: 0 24px 60px rgba(180, 130, 45, 0.20), 0 10px 30px rgba(14, 165, 233, 0.13);
+  }
+
+  .hero-float-card {
+    background: rgba(255, 255, 255, 0.96);
+    color: #17140f;
+    border: 1px solid rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 16px 38px rgba(15, 13, 10, 0.26);
+  }
+
+  .foil-shimmer-text {
+    background: linear-gradient(
+      110deg,
+      #17140f 0%,
+      #8f6114 22%,
+      #d4952a 38%,
+      #0e7490 54%,
+      #b87c1c 72%,
+      #17140f 100%
+    );
+    background-size: 240% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: foilFlow 7s ease-in-out infinite;
+  }
+
+  [data-theme='dark'] .foil-shimmer-text {
+    background: linear-gradient(
+      110deg,
+      #fff7e2 0%,
+      #e5b963 32%,
+      #7dd3fc 56%,
+      #f6d591 80%,
+      #fff7e2 100%
+    );
+    background-size: 240% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   .btn-gold-luxury {
-    background: linear-gradient(135deg, #ebd197 0%, #cfa75b 52%, #b5893d 100%);
-    color: #0b0b0e;
-    box-shadow: 0 10px 28px rgba(207, 167, 91, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(125deg, #dfaf55 0%, #bd8628 42%, #c98f39 68%, #9c6a18 100%);
+    background-size: 180% 180%;
+    animation: foilFlow 5s ease infinite;
+    color: #ffffff;
+    box-shadow: 0 10px 26px rgba(189, 134, 40, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.45);
     transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
   }
 
+  .btn-gold-luxury::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 44%;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.40) 50%,
+      transparent 100%
+    );
+    animation: lightSweep 4.8s ease-in-out infinite;
+  }
+
   .btn-gold-luxury:hover {
-    filter: brightness(1.05);
+    filter: brightness(1.06);
     transform: translateY(-1px);
-    box-shadow: 0 14px 36px rgba(207, 167, 91, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    box-shadow: 0 14px 34px rgba(189, 134, 40, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   }
 
   .orb-pulse {

@@ -21,8 +21,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const cookieStore = cookies()
   const rawLang = cookieStore.get('lang')?.value
   const lang = rawLang === 'ru' || rawLang === 'ar' ? rawLang : 'en'
-  // Default to Cinematic Obsidian & Liquid Champagne Gold ('dark') for instant GCC luxury WOW impact; user can toggle Light anytime
-  const theme = cookieStore.get('theme')?.value === 'light' ? 'light' : 'dark'
+  // Default to Sunlit Iridescent Pearl & 24K Champagne Gold ('light') for bright luxury appeal; user can toggle Dark anytime
+  const theme = cookieStore.get('theme')?.value === 'dark' ? 'dark' : 'light'
 
   return (
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-theme={theme} suppressHydrationWarning>
@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700&display=swap"
           rel="stylesheet"
         />
       </head>
