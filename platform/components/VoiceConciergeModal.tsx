@@ -349,10 +349,11 @@ export default function VoiceConciergeModal({
           fallbackPlan: { autoFallback: { enabled: true } },
         },
         voice: {
-          provider: 'vapi',
-          voiceId: 'Elliot',
-          version: '2',
-          language: lang,
+          provider: '11labs',
+          voiceId: 'EXAVITQu4vr4xnSDxMaL',
+          model: 'eleven_flash_v2_5',
+          stability: 0.45,
+          similarityBoost: 0.8,
         },
         model: {
           provider: 'vapi',
