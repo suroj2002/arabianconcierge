@@ -50,6 +50,7 @@ export default function VoiceConciergeModal({
   const [vapiActive, setVapiActive] = useState(false)
   const [vapiConnecting, setVapiConnecting] = useState(false)
   const [vapiSeconds, setVapiSeconds] = useState(0)
+  const [voiceError, setVoiceError] = useState('')
   const [vapiConfig, setVapiConfig] = useState<{ enabled: boolean; publicKey: string; assistantId: string }>({
     enabled: false,
     publicKey: '',
@@ -57,6 +58,7 @@ export default function VoiceConciergeModal({
   })
   const vapiRef = useRef<any>(null)
   const vapiTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const vapiConnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [textInput, setTextInput] = useState('')
   const [sessionId] = useState(() => `wv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
   const startedAtRef = useRef<number>(Date.now())
@@ -91,6 +93,7 @@ export default function VoiceConciergeModal({
         vapiRef.current?.stop?.()
       } catch {}
       if (vapiTimerRef.current) clearInterval(vapiTimerRef.current)
+      if (vapiConnectTimeoutRef.current) clearTimeout(vapiConnectTimeoutRef.current)
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel()
       }
@@ -203,16 +206,57 @@ export default function VoiceConciergeModal({
         clearInterval(vapiTimerRef.current)
         vapiTimerRef.current = null
       }
+      if (vapiConnectTimeoutRef.current) {
+        clearTimeout(vapiConnectTimeoutRef.current)
+        vapiConnectTimeoutRef.current = null
+      }
       setVapiActive(false)
       setVapiConnecting(false)
       setSpeaking(false)
       setListening(false)
+      setVoiceError('')
       return
     }
 
+    setVoiceError('')
     setVapiConnecting(true)
     setVapiSeconds(0)
     startedAtRef.current = Date.now()
+
+    // Ensure mobile browser grants microphone access BEFORE opening WebRTC
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const probe = await navigator.mediaDevices.getUserMedia({ audio: true })
+        probe.getTracks().forEach((tr) => tr.stop())
+      } catch {
+        setVapiConnecting(false)
+        setVoiceError(
+          lang === 'ru'
+            ? 'Нет доступа к микрофону. Разрешите микрофон в настройках браузера или напишите ниже.'
+            : lang === 'ar'
+            ? 'تعذّر الوصول إلى الميكروفون. اسمح بالوصول من إعدادات المتصفح أو اكتب سؤالك بالأسفل.'
+            : 'Microphone access denied. Please allow microphone permission or type below.'
+        )
+        return
+      }
+    }
+
+    // 10-second safety timeout so mobile browsers never spin forever
+    vapiConnectTimeoutRef.current = setTimeout(() => {
+      try {
+        vapiRef.current?.stop?.()
+      } catch {}
+      setVapiConnecting(false)
+      setVapiActive(false)
+      setVoiceError(
+        lang === 'ru'
+          ? 'Сеть телефона задерживает живой звонок (попробуйте Chrome/Safari или чат ниже).'
+          : lang === 'ar'
+          ? 'الشبكة أخّرت الاتصال المباشر (جرّب Chrome/Safari أو استخدم المحادثة بالأسفل).'
+          : 'Mobile network delayed live audio (try Chrome/Safari or use the chat below).'
+      )
+    }, 10000)
+
     try {
       const mod = await import('@vapi-ai/web')
       const VapiClient = mod.default
@@ -220,6 +264,11 @@ export default function VoiceConciergeModal({
       vapiRef.current = vapi
 
       vapi.on('call-start', () => {
+        if (vapiConnectTimeoutRef.current) {
+          clearTimeout(vapiConnectTimeoutRef.current)
+          vapiConnectTimeoutRef.current = null
+        }
+        setVoiceError('')
         setVapiConnecting(false)
         setVapiActive(true)
         setListening(true)
@@ -228,6 +277,10 @@ export default function VoiceConciergeModal({
         }, 1000)
       })
       vapi.on('call-end', () => {
+        if (vapiConnectTimeoutRef.current) {
+          clearTimeout(vapiConnectTimeoutRef.current)
+          vapiConnectTimeoutRef.current = null
+        }
         if (vapiTimerRef.current) {
           clearInterval(vapiTimerRef.current)
           vapiTimerRef.current = null
@@ -250,8 +303,21 @@ export default function VoiceConciergeModal({
         }
       })
       vapi.on('error', () => {
+        if (vapiConnectTimeoutRef.current) {
+          clearTimeout(vapiConnectTimeoutRef.current)
+          vapiConnectTimeoutRef.current = null
+        }
         setVapiConnecting(false)
         setVapiActive(false)
+        setListening(false)
+        setSpeaking(false)
+        setVoiceError(
+          lang === 'ru'
+            ? 'Не удалось подключить звонок. Попробуйте ещё раз или напишите ниже.'
+            : lang === 'ar'
+            ? 'تعذّر ربط المكالمة. حاول مجدداً أو اكتب سؤالك بالأسفل.'
+            : 'Could not connect live audio. Please try again or type below.'
+        )
       })
 
       const sandbox = loadSandboxState()
@@ -279,8 +345,8 @@ export default function VoiceConciergeModal({
         transcriber: {
           provider: 'soniox',
           model: 'stt-rt-v6',
-          language: lang,
           languages: [lang],
+          fallbackPlan: { autoFallback: { enabled: true } },
         },
         voice: {
           provider: 'vapi',
@@ -424,7 +490,7 @@ export default function VoiceConciergeModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Luxury Top Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--muted)]/60 px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--muted)]/60 px-5 py-3.5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
@@ -528,6 +594,11 @@ export default function VoiceConciergeModal({
                   : t(lang, 'voiceTapToSpeak')}
               </p>
               <p className="mt-1 max-w-sm text-[11px] opacity-70">{t(lang, 'voiceIdleHint')}</p>
+              {voiceError && (
+                <div className="mt-3 w-full rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700">
+                  {voiceError}
+                </div>
+              )}
             </div>
 
             {/* Latest Spoken AI Answer Box */}
