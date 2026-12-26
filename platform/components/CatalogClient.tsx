@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Compass, Crown, Mic, ShieldCheck, Sparkles, Zap } from 'lucide-react'
+import { Crown, Mic, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-fallback'
 import type { MarketId, NicheId } from '@/lib/types/database'
 import { getCurrencyDivisor } from '@/lib/utils/price'
@@ -87,16 +87,6 @@ export default function CatalogClient({
   >({})
   const [cardVariantChoice, setCardVariantChoice] = useState<Record<string, string>>({})
 
-  // 3D Showroom state (for items with Sketchfab models)
-  const showroomItems = items.filter((it) => Boolean(it.sketchfabId))
-  const [active3dId, setActive3dId] = useState<string>(showroomItems[0]?.id || '')
-  const [iframeLoaded, setIframeLoaded] = useState(false)
-
-  useEffect(() => {
-    setActive3dId(items.find((it) => Boolean(it.sketchfabId))?.id || '')
-    setIframeLoaded(false)
-  }, [niche.id, market.id, items])
-
   const [aiMessages, setAiMessages] = useState<ChatHistoryEntry[]>([
     { role: 'assistant', text: t(lang, 'aiGreeting') },
   ])
@@ -144,7 +134,6 @@ export default function CatalogClient({
     }))
   }
 
-  const active3dItem = showroomItems.find((it) => it.id === active3dId) || showroomItems[0]
   const brandInitial = (brandName || 'A').trim().charAt(0).toUpperCase()
 
   return (
@@ -580,64 +569,6 @@ export default function CatalogClient({
           })}
         </div>
       </section>
-
-      {/* Interactive 360° / 3D Showroom Section */}
-      {active3dItem && active3dItem.sketchfabId && (
-        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-          <div className="luxury-card p-5 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--ring)]">
-                  <Compass size={13} />
-                  <span>{t(lang, 'showroomBadge')}</span>
-                </p>
-                <h2 className="font-serif-display mt-1 text-2xl font-semibold sm:text-3xl">
-                  {t(lang, 'showroomTitle')}
-                </h2>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {showroomItems.map((it) => (
-                  <button
-                    key={it.id}
-                    type="button"
-                    onClick={() => {
-                      if (it.id !== active3dItem.id) {
-                        setIframeLoaded(false)
-                        setActive3dId(it.id)
-                      }
-                    }}
-                    className={
-                      'rounded-full border px-3 py-1.5 text-xs font-bold transition ' +
-                      (it.id === active3dItem.id
-                        ? 'btn-gold-luxury border-transparent'
-                        : 'border-[var(--border)] bg-[var(--muted)]/60 opacity-80 hover:opacity-100')
-                    }
-                  >
-                    {it.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="relative mt-5 h-[340px] w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-black sm:h-[430px]">
-              {!iframeLoaded && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#08090d] text-xs text-[var(--ring)]">
-                  <span className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--ring)] border-t-transparent" />
-                  <span>{t(lang, 'showroomLoading')}</span>
-                </div>
-              )}
-              <iframe
-                key={active3dItem.sketchfabId}
-                title={active3dItem.name}
-                src={`https://sketchfab.com/models/${active3dItem.sketchfabId}/embed?autostart=0&ui_theme=dark&dnt=1`}
-                onLoad={() => setIframeLoaded(true)}
-                allow="autoplay; fullscreen; xr-spatial-tracking"
-                className="h-full w-full border-0"
-              />
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* Clean RTL-safe Footer */}
       <footer className="mx-auto max-w-6xl border-t border-[var(--border)] px-4 pb-8 pt-6 text-xs opacity-75 sm:px-6 md:pe-44">
