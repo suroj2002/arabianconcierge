@@ -45,16 +45,34 @@ export default function VoiceConciergeModal({
   const [activeTab, setActiveTab] = useState<'live' | 'callback'>('live')
   const [voiceTier, setVoiceTier] = useState<VoiceTierId>('vip')
   const [listening, setListening] = useState(false)
-
-  useEffect(() => {
-    setVoiceTier(loadSandboxState().voiceTier)
-  }, [])
   const [speaking, setSpeaking] = useState(false)
   const [thinking, setThinking] = useState(false)
+  const [vapiActive, setVapiActive] = useState(false)
+  const [vapiConnecting, setVapiConnecting] = useState(false)
+  const [vapiSeconds, setVapiSeconds] = useState(0)
+  const [vapiConfig, setVapiConfig] = useState<{ enabled: boolean; publicKey: string; assistantId: string }>({
+    enabled: false,
+    publicKey: '',
+    assistantId: '',
+  })
+  const vapiRef = useRef<any>(null)
+  const vapiTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [textInput, setTextInput] = useState('')
   const [sessionId] = useState(() => `wv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
   const startedAtRef = useRef<number>(Date.now())
   const recognitionRef = useRef<any>(null)
+
+  useEffect(() => {
+    setVoiceTier(loadSandboxState().voiceTier)
+    fetch('/api/public/vapi-config')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.enabled && d?.publicKey && d?.assistantId) {
+          setVapiConfig({ enabled: true, publicKey: d.publicKey, assistantId: d.assistantId })
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   // Callback form state
   const [cbName, setCbName] = useState('')
@@ -69,6 +87,10 @@ export default function VoiceConciergeModal({
       try {
         recognitionRef.current?.stop?.()
       } catch {}
+      try {
+        vapiRef.current?.stop?.()
+      } catch {}
+      if (vapiTimerRef.current) clearInterval(vapiTimerRef.current)
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel()
       }
@@ -172,7 +194,102 @@ export default function VoiceConciergeModal({
     }
   }
 
+  async function toggleVapiLiveCall() {
+    if (vapiActive || vapiConnecting) {
+      try {
+        vapiRef.current?.stop?.()
+      } catch {}
+      if (vapiTimerRef.current) {
+        clearInterval(vapiTimerRef.current)
+        vapiTimerRef.current = null
+      }
+      setVapiActive(false)
+      setVapiConnecting(false)
+      setSpeaking(false)
+      setListening(false)
+      return
+    }
+
+    setVapiConnecting(true)
+    setVapiSeconds(0)
+    startedAtRef.current = Date.now()
+    try {
+      const mod = await import('@vapi-ai/web')
+      const VapiClient = mod.default
+      const vapi = new VapiClient(vapiConfig.publicKey)
+      vapiRef.current = vapi
+
+      vapi.on('call-start', () => {
+        setVapiConnecting(false)
+        setVapiActive(true)
+        setListening(true)
+        vapiTimerRef.current = setInterval(() => {
+          setVapiSeconds((s) => s + 1)
+        }, 1000)
+      })
+      vapi.on('call-end', () => {
+        if (vapiTimerRef.current) {
+          clearInterval(vapiTimerRef.current)
+          vapiTimerRef.current = null
+        }
+        setVapiActive(false)
+        setVapiConnecting(false)
+        setListening(false)
+        setSpeaking(false)
+      })
+      vapi.on('speech-start', () => setSpeaking(true))
+      vapi.on('speech-end', () => setSpeaking(false))
+      vapi.on('message', (msg: any) => {
+        if (msg?.type === 'transcript' && msg?.transcriptType === 'final' && msg?.transcript) {
+          const role = msg.role === 'user' ? 'user' : 'assistant'
+          onMessagesChange((prev) => {
+            const next: ChatHistoryEntry[] = [...prev, { role, text: String(msg.transcript) }]
+            if (next.length >= 2) logSessionToAdmin(next)
+            return next
+          })
+        }
+      })
+      vapi.on('error', () => {
+        setVapiConnecting(false)
+        setVapiActive(false)
+      })
+
+      const sandbox = loadSandboxState()
+      const enabledUpsells = (sandbox.upsellsByNiche[niche] || [])
+        .filter((u) => u.enabled)
+        .map((u) => `${u.name[lang]} (${u.priceLabel})`)
+        .join(', ')
+      const divisor = currency === 'OMR' ? 1000 : 100
+      const totalMajor = Math.round(totalCents / divisor)
+      const depositMajor = Math.round(depositCents / divisor)
+
+      await vapi.start(vapiConfig.assistantId, {
+        variableValues: {
+          brandName,
+          flagshipName,
+          market,
+          lang,
+          priceContext: `${totalMajor.toLocaleString()} ${currency} (20% deposit: ${depositMajor.toLocaleString()} ${currency})`,
+          allowedUpsells: enabledUpsells || 'none',
+        },
+      })
+    } catch {
+      setVapiConnecting(false)
+      setVapiActive(false)
+      // Fallback gracefully to browser speech recognition
+      toggleMicrophoneFallback()
+    }
+  }
+
   function toggleMicrophone() {
+    if (voiceTier === 'vip' && vapiConfig.enabled) {
+      void toggleVapiLiveCall()
+      return
+    }
+    toggleMicrophoneFallback()
+  }
+
+  function toggleMicrophoneFallback() {
     if (listening) {
       try {
         recognitionRef.current?.stop?.()
@@ -334,12 +451,14 @@ export default function VoiceConciergeModal({
                 onClick={toggleMicrophone}
                 className={
                   'orb-pulse relative flex h-24 w-24 items-center justify-center rounded-full transition ' +
-                  (listening
+                  (vapiActive || listening
                     ? 'bg-rose-500 text-white'
+                    : vapiConnecting
+                    ? 'bg-amber-500 text-white'
                     : 'btn-gold-luxury')
                 }
               >
-                {listening ? <MicOff size={32} /> : speaking ? <Volume2 size={32} /> : <Mic size={32} />}
+                {vapiActive || listening ? <MicOff size={32} /> : speaking ? <Volume2 size={32} /> : <Mic size={32} />}
               </button>
 
               {/* Animated Waveform Equalizer */}
@@ -350,14 +469,18 @@ export default function VoiceConciergeModal({
                     style={{ animationDelay: `${delay}s` }}
                     className={
                       'w-1 rounded-full bg-[var(--ring)] transition-all ' +
-                      (listening || speaking || thinking ? 'wave-bar h-6' : 'h-1.5 opacity-45')
+                      (vapiActive || listening || speaking || thinking ? 'wave-bar h-6' : 'h-1.5 opacity-45')
                     }
                   />
                 ))}
               </div>
 
               <p className="mt-2 text-xs font-bold tracking-wide text-[var(--ring)]">
-                {listening
+                {vapiConnecting
+                  ? lang === 'ru' ? 'Подключение живого звонка…' : lang === 'ar' ? 'جارٍ الاتصال المباشر…' : 'Connecting live voice call…'
+                  : vapiActive
+                  ? `${lang === 'ru' ? 'В эфире' : lang === 'ar' ? 'مكالمة مباشرة' : 'Live call'} · ${String(Math.floor(vapiSeconds / 60)).padStart(2, '0')}:${String(vapiSeconds % 60).padStart(2, '0')} / 03:00`
+                  : listening
                   ? t(lang, 'voiceListening')
                   : speaking
                   ? t(lang, 'voiceSpeaking')
