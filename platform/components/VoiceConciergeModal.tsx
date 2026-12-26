@@ -263,7 +263,46 @@ export default function VoiceConciergeModal({
       const totalMajor = Math.round(totalCents / divisor)
       const depositMajor = Math.round(depositCents / divisor)
 
+      const langNames: Record<Lang, string> = {
+        en: 'English',
+        ru: 'Russian (Русский)',
+        ar: 'Arabic (العربية)',
+      }
+      const firstMessages: Record<Lang, string> = {
+        en: `Welcome to ${brandName}. I am your private VIP concierge for ${flagshipName}. How may I assist you today?`,
+        ru: `Здравствуйте! Вы позвонили в ${brandName}. Я ваш персональный VIP-консьерж по ${flagshipName}. Чем могу помочь?`,
+        ar: `أهلاً بك في ${brandName}. أنا مساعدك الشخصي لخدمة VIP بخصوص ${flagshipName}. كيف يمكنني مساعدتك اليوم؟`,
+      }
+
       await vapi.start(vapiConfig.assistantId, {
+        firstMessage: firstMessages[lang],
+        transcriber: {
+          provider: 'soniox',
+          model: 'stt-rt-v6',
+          language: lang,
+          languages: [lang],
+        },
+        voice: {
+          provider: 'vapi',
+          voiceId: 'Elliot',
+          version: '2',
+          language: lang,
+        },
+        model: {
+          provider: 'vapi',
+          model: 'sapien',
+          messages: [
+            {
+              role: 'system',
+              content:
+                `You are Layla, the 24/7 private VIP voice concierge for ${brandName} in ${market}. ` +
+                `CRITICAL LANGUAGE RULE: You MUST speak and reply ONLY in ${langNames[lang]}. NEVER switch to Arabic, English, or any other language unless the guest explicitly asks you to switch. ` +
+                `Current featured option: ${flagshipName}, price ${totalMajor.toLocaleString()} ${currency} (20% refundable deposit: ${depositMajor.toLocaleString()} ${currency}). ` +
+                `Verified available add-ons (offer ONLY these): ${enabledUpsells || 'none'}. ` +
+                `Keep replies short (1–2 natural spoken sentences), warm, and never invent unlisted prices or services.`,
+            },
+          ],
+        },
         variableValues: {
           brandName,
           flagshipName,
