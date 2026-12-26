@@ -315,7 +315,7 @@ const RAW_ITEMS_BY_NICHE: Record<NicheId, RawItemSeed[]> = {
       },
       status: 'available',
       unitsAvailable: 1,
-      sketchfabId: '6b0c0156e4e74df585925fb5a722a1b2',
+      sketchfabId: '7cf4444d116140b08c36f587b39bfbf4',
     },
     {
       id: 'yacht-sunseeker-100',

@@ -423,7 +423,7 @@ export default function CatalogClient({
 
       {/* Minimal Luxury Client Trust Line (Internal tech features moved to Admin Panel) */}
       <section className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
-        <div className="luxury-panel flex flex-wrap items-center justify-center gap-x-8 gap-y-2.5 rounded-full px-6 py-3.5 text-xs font-semibold">
+        <div className="luxury-panel flex flex-wrap items-center justify-center gap-x-8 gap-y-2.5 rounded-2xl px-5 py-3.5 text-xs font-semibold sm:rounded-full sm:px-6">
           <span className="inline-flex items-center gap-2">
             <ShieldCheck size={14} className="text-emerald-600" />
             <span>{lang === 'ru' ? '0% комиссии брокера' : lang === 'ar' ? '0% عمولة وسيط' : '0% broker commission'}</span>
