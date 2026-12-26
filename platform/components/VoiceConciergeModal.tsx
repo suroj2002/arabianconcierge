@@ -340,11 +340,11 @@ export default function VoiceConciergeModal({
         ar: `أهلاً بك في ${brandName}. أنا مساعدك الشخصي لخدمة VIP بخصوص ${flagshipName}. كيف يمكنني مساعدتك اليوم؟`,
       }
 
-      await vapi.start(vapiConfig.assistantId, {
+      const assistantOverrides: any = {
         firstMessage: firstMessages[lang],
         transcriber: {
           provider: 'soniox',
-          model: 'stt-rt-v6',
+          model: 'stt-rt-v5',
           languages: [lang],
           fallbackPlan: { autoFallback: { enabled: true } },
         },
@@ -377,7 +377,8 @@ export default function VoiceConciergeModal({
           priceContext: `${totalMajor.toLocaleString()} ${currency} (20% deposit: ${depositMajor.toLocaleString()} ${currency})`,
           allowedUpsells: enabledUpsells || 'none',
         },
-      })
+      }
+      await vapi.start(vapiConfig.assistantId, assistantOverrides)
     } catch {
       setVapiConnecting(false)
       setVapiActive(false)
