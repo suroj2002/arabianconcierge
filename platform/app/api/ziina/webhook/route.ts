@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { sendTelegramNotification } from '@/lib/telegram/server'
+import { updateBookingInAdminBlob } from '@/lib/admin-state-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,16 @@ export async function POST(request: NextRequest) {
   }
 
   if (!isServiceSupabaseConfigured()) {
+    try {
+      const payload = JSON.parse(rawBody)
+      const intent = payload?.data || payload
+      const opId = intent?.operation_id as string | undefined
+      if (opId && intent?.status === 'completed') {
+        await updateBookingInAdminBlob(opId, { payment_status: 'deposit_paid' })
+      } else if (opId && (intent?.status === 'failed' || intent?.status === 'canceled')) {
+        await updateBookingInAdminBlob(opId, { payment_status: 'cancelled' })
+      }
+    } catch {}
     return NextResponse.json({ received: true })
   }
 

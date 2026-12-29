@@ -99,6 +99,8 @@ export default function BookingModal({
   const [receiptFileName, setReceiptFileName] = useState('')
   const [kycFileName, setKycFileName] = useState('')
   const [submittedConfirmation, setSubmittedConfirmation] = useState(false)
+  const [verifyingTx, setVerifyingTx] = useState(false)
+  const [txVerifyResult, setTxVerifyResult] = useState<{ ok: boolean; text: string } | null>(null)
   const [availableUpsells, setAvailableUpsells] = useState<UpsellItem[]>([])
   const [pickedUpsellIds, setPickedUpsellIds] = useState<string[]>([])
 
@@ -572,13 +574,90 @@ export default function BookingModal({
                   <span className="mb-1 block font-semibold opacity-75">
                     {t(lang, 'receiptInputLabel')}
                   </span>
-                  <input
-                    dir="ltr"
-                    value={receiptRef}
-                    onChange={(e) => setReceiptRef(e.target.value)}
-                    placeholder={t(lang, 'receiptInputPlaceholder')}
-                    className="w-full text-left"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      dir="ltr"
+                      value={receiptRef}
+                      onChange={(e) => {
+                        setReceiptRef(e.target.value)
+                        setTxVerifyResult(null)
+                      }}
+                      placeholder={t(lang, 'receiptInputPlaceholder')}
+                      className="min-w-0 flex-1 text-left"
+                    />
+                    {/^[a-fA-F0-9]{64}$/.test(receiptRef.trim().replace(/^0x/i, '')) && (
+                      <button
+                        type="button"
+                        disabled={verifyingTx}
+                        onClick={async () => {
+                          if (!paymentStep) return
+                          setVerifyingTx(true)
+                          setTxVerifyResult(null)
+                          try {
+                            const r = await fetch('/api/public/booking/receipt', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                refCode: paymentStep.refCode,
+                                brandName,
+                                operatorWhatsApp,
+                                itemName: item.name,
+                                variantLabel: selectedVariant?.label[lang] || selectedVariant?.label.en,
+                                customerName: form.name,
+                                customerPhone: form.phone,
+                                startDate: form.date,
+                                startTime: form.time,
+                                depositFormatted: paymentStep.depositFormatted,
+                                totalFormatted: paymentStep.totalFormatted,
+                                currency: item.currency,
+                                paymentReference: receiptRef.trim(),
+                                receiptFileName: [receiptFileName, kycFileName ? `KYC:${kycFileName}` : ''].filter(Boolean).join(', ') || undefined,
+                                extraInfo: combinedExtraInfo || undefined,
+                                aiChatSummary: aiSummaryText || undefined,
+                              }),
+                            })
+                            const j = await r.json().catch(() => null)
+                            if (j?.data?.onChainVerified) {
+                              onSlotLocked(item.id, selectedVariantId, 'locked', paymentStep.refCode)
+                              setTxVerifyResult({
+                                ok: true,
+                                text:
+                                  lang === 'ru'
+                                    ? `✅ Блокчейн TRON подтвердил перевод (${j.data.onChainUsdt} USDT)! Слот закреплён.`
+                                    : lang === 'ar'
+                                    ? `✅ تم التحقق عبر بلوكتشين TRON (${j.data.onChainUsdt} USDT)! تم قفل الموعد.`
+                                    : `✅ TRON Blockchain verified (${j.data.onChainUsdt} USDT)! Slot locked.`,
+                              })
+                            } else {
+                              setTxVerifyResult({
+                                ok: false,
+                                text:
+                                  lang === 'ru'
+                                    ? 'Транзакция ещё не найдена на кошельке оператора — отправлена на ручную проверку.'
+                                    : lang === 'ar'
+                                    ? 'لم يتم العثور على المعاملة بعد على محفظة المشغّل — تم إرسالها للمراجعة.'
+                                    : 'Transaction not yet matched to operator wallet — sent for manual check.',
+                              })
+                            }
+                          } finally {
+                            setVerifyingTx(false)
+                          }
+                        }}
+                        className="btn-gold-luxury shrink-0 rounded-xl px-3 text-[11px] font-extrabold"
+                      >
+                        {verifyingTx ? '•••' : 'Verify TXID'}
+                      </button>
+                    )}
+                  </div>
+                  {txVerifyResult && (
+                    <p
+                      className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                        txVerifyResult.ok ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-800'
+                      }`}
+                    >
+                      {txVerifyResult.text}
+                    </p>
+                  )}
                 </label>
 
                 <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--ring)]/60 bg-[var(--muted)]/60 px-3 py-3 text-center font-semibold transition hover:border-[var(--ring)]">

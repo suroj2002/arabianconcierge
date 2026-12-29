@@ -13,7 +13,15 @@ const FAILED_STATUSES = new Set(['failed', 'cancelled', 'refunded'])
  * Stripe/Ziina redirects can arrive a few seconds before the webhook
  * updates the booking, so the page must not claim success blindly.
  */
-export default function BookingStatusPoller({ bookingId, lang }: { bookingId: string; lang: Lang }) {
+export default function BookingStatusPoller({
+  bookingId,
+  sessionId,
+  lang,
+}: {
+  bookingId: string
+  sessionId?: string
+  lang: Lang
+}) {
   const [state, setState] = useState<PollState>('checking')
 
   useEffect(() => {
@@ -24,7 +32,9 @@ export default function BookingStatusPoller({ bookingId, lang }: { bookingId: st
     async function poll() {
       attempts += 1
       try {
-        const res = await fetch(`/api/public/booking/success?booking_id=${encodeURIComponent(bookingId)}`, {
+        const qs = new URLSearchParams({ booking_id: bookingId })
+        if (sessionId) qs.set('session_id', sessionId)
+        const res = await fetch(`/api/public/booking/success?${qs.toString()}`, {
           cache: 'no-store',
         })
         const json = await res.json().catch(() => null)
@@ -52,7 +62,7 @@ export default function BookingStatusPoller({ bookingId, lang }: { bookingId: st
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [bookingId])
+  }, [bookingId, sessionId])
 
   const isPaid = state === 'paid'
   const isFailed = state === 'failed'

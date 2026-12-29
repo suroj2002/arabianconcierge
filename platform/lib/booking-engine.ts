@@ -614,6 +614,26 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
 
   const fullWhatsappUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(waLines.join('\n'))}`
 
+  // Record booking into private Vercel Blob BEFORE online redirect or payment-link hold so /admin always tracks it!
+  await appendBookingToAdminBlob({
+    id: bookingId,
+    item_id: item.id,
+    customer_name: input.customerName,
+    customer_phone: input.customerPhone,
+    start_date: input.startDate,
+    start_time: input.startTime,
+    total_cents: priceCalc.totalCents,
+    deposit_cents: priceCalc.depositCents,
+    currency: market.currency,
+    payment_status: 'awaiting_verification',
+    extra_info:
+      [input.variantLabel ? `Edition: ${input.variantLabel}` : '', input.extraInfo || '']
+        .filter(Boolean)
+        .join(' · ') || null,
+    created_at: new Date().toISOString(),
+    items: { name: `${item.name}${variantText}` },
+  })
+
   // If the client chose "pay online now", create a real hosted checkout (Stripe, else Ziina).
   // Any gateway failure falls through to the payment-link hold flow below instead of erroring.
   if (input.paymentChoice === 'deposit_online') {
@@ -690,28 +710,6 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
   const confirmToken = signBookingVerificationToken(bookingId, 'confirm')
   const rejectToken = signBookingVerificationToken(bookingId, 'reject')
   const runtimeCfg = await getRuntimeSettings()
-
-  // Persist real storefront booking into private Vercel Blob so it appears immediately in /admin -> Bookings!
-  await appendBookingToAdminBlob({
-    id: bookingId,
-    item_id: item.id,
-    customer_name: input.customerName,
-    customer_phone: input.customerPhone,
-    start_date: input.startDate,
-    start_time: input.startTime,
-    total_cents: priceCalc.totalCents,
-    deposit_cents: priceCalc.depositCents,
-    currency: market.currency,
-    payment_status: 'awaiting_verification',
-    extra_info: [
-      input.variantLabel ? `Edition: ${input.variantLabel}` : '',
-      input.extraInfo || '',
-    ]
-      .filter(Boolean)
-      .join(' · ') || null,
-    created_at: new Date().toISOString(),
-    items: { name: `${item.name}${variantText}` },
-  })
 
   await sendTelegramNotification({
     type: 'booking_hold_verification',

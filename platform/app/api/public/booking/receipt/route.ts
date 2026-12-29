@@ -12,8 +12,48 @@ import { headers } from 'next/headers'
 import { z } from 'zod'
 import { sendTelegramNotification } from '@/lib/telegram/server'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
-import { updateBookingInAdminBlob } from '@/lib/admin-state-store'
+import { getAdminStateBlob, updateBookingInAdminBlob } from '@/lib/admin-state-store'
 import { ratelimit } from '@/lib/ratelimit'
+
+const TRON_USDT_CONTRACT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t'
+
+async function verifyTronUsdtTxOnChain(
+  txHashRaw: string,
+  expectedWalletRaw: string
+): Promise<{ verified: boolean; usdtAmount?: number; reason?: string }> {
+  const txHash = txHashRaw.trim().replace(/^0x/i, '')
+  const expectedWallet = expectedWalletRaw.trim()
+  if (!/^[a-fA-F0-9]{64}$/.test(txHash) || !expectedWallet.startsWith('T')) {
+    return { verified: false, reason: 'not_tron_txid' }
+  }
+  try {
+    const res = await fetch(
+      `https://apilist.tronscanapi.com/api/transaction-info?hash=${txHash}`,
+      { cache: 'no-store' }
+    )
+    if (!res.ok) return { verified: false, reason: 'tronscan_unreachable' }
+    const data: any = await res.json()
+    if (!data || data.contractRet !== 'SUCCESS') {
+      return { verified: false, reason: data?.contractRet || 'tx_not_confirmed' }
+    }
+    const transfers: any[] = Array.isArray(data.trc20TransferInfo) ? data.trc20TransferInfo : []
+    const matched = transfers.find(
+      (tr) =>
+        String(tr?.to_address || '') === expectedWallet &&
+        (String(tr?.contract_address || '') === TRON_USDT_CONTRACT ||
+          String(tr?.symbol || '').toUpperCase() === 'USDT')
+    )
+    if (!matched) {
+      return { verified: false, reason: 'recipient_or_token_mismatch' }
+    }
+    const decimals = Number(matched.decimals ?? 6)
+    const usdtAmount = Number(matched.amount_str || 0) / Math.pow(10, decimals)
+    if (!(usdtAmount > 0)) return { verified: false, reason: 'zero_amount' }
+    return { verified: true, usdtAmount }
+  } catch {
+    return { verified: false, reason: 'verify_error' }
+  }
+}
 
 const receiptSchema = z.object({
   refCode: z.string().regex(/^[A-F0-9]{8}$/i, 'Invalid booking reference'),
@@ -55,21 +95,50 @@ export async function POST(request: NextRequest) {
 
     const input = validation.data
     const runtimeCfg = await getRuntimeSettings()
+    const configuredWallet = (
+      runtimeCfg.usdt_trc20_wallet ||
+      process.env.NEXT_PUBLIC_USDT_WALLET ||
+      ''
+    ).trim()
 
-    // Attach receipt reference & KYC document info directly to the booking row in /admin Blob state
+    // Automatic Real On-Chain TRON USDT Verification when a 64-char TXID & TRC20 wallet are present!
+    let onChainVerified = false
+    let onChainUsdt = 0
+    if (input.paymentReference && configuredWallet.startsWith('T')) {
+      // Prevent TXID replay across bookings
+      const blobState = await getAdminStateBlob()
+      const cleanTx = input.paymentReference.trim().toLowerCase()
+      const alreadyUsed = (blobState?.bookings || []).some(
+        (b) =>
+          b.id.slice(0, 8).toUpperCase() !== input.refCode.toUpperCase() &&
+          (b.extra_info || '').toLowerCase().includes(cleanTx)
+      )
+      if (!alreadyUsed) {
+        const check = await verifyTronUsdtTxOnChain(input.paymentReference, configuredWallet)
+        if (check.verified && check.usdtAmount) {
+          onChainVerified = true
+          onChainUsdt = check.usdtAmount
+        }
+      }
+    }
+
+    // Attach receipt reference, on-chain badge & KYC document info directly to the booking row in /admin Blob state
     const extraNotes = [
+      onChainVerified ? `✅ ON-CHAIN VERIFIED (${onChainUsdt.toFixed(2)} USDT TRC20)` : '',
       input.extraInfo || '',
       input.paymentReference ? `Receipt Ref: ${input.paymentReference}` : '',
       input.receiptFileName ? `Files: ${input.receiptFileName}` : '',
     ]
       .filter(Boolean)
       .join(' · ')
-    if (extraNotes) {
-      await updateBookingInAdminBlob(input.refCode, { extra_info: extraNotes })
-    }
+
+    await updateBookingInAdminBlob(input.refCode, {
+      ...(onChainVerified ? { payment_status: 'deposit_paid' } : {}),
+      ...(extraNotes ? { extra_info: extraNotes } : {}),
+    })
 
     const notified = await sendTelegramNotification({
-      type: 'receipt_submitted',
+      type: onChainVerified ? 'booking_confirmed' : 'receipt_submitted',
       operatorId: 'receipt-step2',
       operatorBrand: input.brandName,
       operatorWhatsApp: input.operatorWhatsApp || '',
@@ -96,7 +165,10 @@ export async function POST(request: NextRequest) {
     })
 
     // Always 200: the WhatsApp manual send remains as fallback if Telegram is not configured.
-    return NextResponse.json({ success: true, data: { notified } })
+    return NextResponse.json({
+      success: true,
+      data: { notified, onChainVerified, onChainUsdt: onChainVerified ? onChainUsdt : undefined },
+    })
   } catch (error) {
     console.error('Receipt notification error:', error)
     return NextResponse.json({ success: false, error: 'Unable to deliver receipt notification' }, { status: 500 })

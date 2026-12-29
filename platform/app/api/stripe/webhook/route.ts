@@ -8,6 +8,7 @@ import { headers } from 'next/headers'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { verifyWebhookSignature } from '@/lib/stripe/server'
 import { sendTelegramNotification } from '@/lib/telegram/server'
+import { updateBookingInAdminBlob } from '@/lib/admin-state-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +30,25 @@ export async function POST(request: NextRequest) {
   }
 
   if (!isServiceSupabaseConfigured()) {
+    if (
+      event.type === 'checkout.session.completed' ||
+      event.type === 'checkout.session.async_payment_succeeded'
+    ) {
+      const s = event.data.object as Stripe.Checkout.Session
+      if (s.metadata?.booking_id && s.payment_status === 'paid') {
+        await updateBookingInAdminBlob(s.metadata.booking_id, { payment_status: 'deposit_paid' })
+      }
+    } else if (event.type === 'payment_intent.succeeded') {
+      const pi = event.data.object as Stripe.PaymentIntent
+      if (pi.metadata?.booking_id) {
+        await updateBookingInAdminBlob(pi.metadata.booking_id, { payment_status: 'deposit_paid' })
+      }
+    } else if (event.type === 'payment_intent.payment_failed') {
+      const pi = event.data.object as Stripe.PaymentIntent
+      if (pi.metadata?.booking_id) {
+        await updateBookingInAdminBlob(pi.metadata.booking_id, { payment_status: 'cancelled' })
+      }
+    }
     return NextResponse.json({ received: true })
   }
 

@@ -18,7 +18,7 @@ export default function BookingSuccessPage({
     <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 text-center">
       <div className="luxury-card w-full p-8">
         {bookingId ? (
-          <BookingStatusPoller bookingId={bookingId} lang={lang} />
+          <BookingStatusPoller bookingId={bookingId} sessionId={searchParams.session_id} lang={lang} />
         ) : (
           <>
             <div className="text-5xl" aria-hidden>

@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { stripe, isStripeConfigured } from '@/lib/stripe/server'
+import { getAdminStateBlob, updateBookingInAdminBlob } from '@/lib/admin-state-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,10 +80,22 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    if (stripePaid) {
+      await updateBookingInAdminBlob(bookingId, { payment_status: 'deposit_paid' })
+    }
+
+    const blobState = await getAdminStateBlob()
+    const blobBooking = blobState?.bookings?.find(
+      (b) => b.id === bookingId || b.id.slice(0, 8).toUpperCase() === bookingId.slice(0, 8).toUpperCase()
+    )
+    const resolvedStatus = stripePaid
+      ? 'paid'
+      : blobBooking?.payment_status || 'awaiting_verification'
+
     return NextResponse.json({
       success: true,
       data: {
-        status: stripePaid ? 'paid' : 'confirmed',
+        status: resolvedStatus,
         booking: {
           id: bookingId,
           refCode: bookingId.slice(0, 8).toUpperCase(),
