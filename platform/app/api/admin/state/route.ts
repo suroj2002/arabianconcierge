@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     }
 
     const mergedBookings = bookings
-      ? bookings.map((b) => {
+      ? (bookings as unknown[]).map((b: unknown) => {
           if (!b || typeof b !== 'object') return b
           const incoming = b as Record<string, unknown>
           const prev =
