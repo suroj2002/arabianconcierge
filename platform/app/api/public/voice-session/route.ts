@@ -15,6 +15,7 @@ import { getRuntimeSettings } from '@/lib/runtime-settings'
 import {
   appendVoiceCall,
   classifyCallOutcomeFromText,
+  getVoiceCalls,
   type TranscriptTurn,
   type VoiceCallRecord,
 } from '@/lib/voice-calls-store'
@@ -53,6 +54,26 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: 'Invalid phone number' }, { status: 400 })
       }
       const phoneE164 = `+${digits}`
+
+      // Anti-Bot & Credit Drain Shield: max 2 outbound callback requests per phone number per 24h
+      const recentCalls = await getVoiceCalls()
+      const cutoffMs = Date.now() - 24 * 60 * 60 * 1000
+      const samePhoneToday = recentCalls.filter(
+        (c) =>
+          c.direction === 'outbound_callback' &&
+          c.customer_phone.replace(/\D/g, '') === digits &&
+          new Date(c.created_at).getTime() >= cutoffMs
+      ).length
+      if (samePhoneToday >= 2) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              'Daily callback limit reached for this phone number (max 2 per 24h). Please use Live Browser Voice or WhatsApp.',
+          },
+          { status: 429 }
+        )
+      }
 
       // Automatic Live Vapi Outbound Dialer when VAPI_API_KEY + VAPI_PHONE_NUMBER_ID are configured!
       let liveDialTriggered = false

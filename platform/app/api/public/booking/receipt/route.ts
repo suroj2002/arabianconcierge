@@ -12,6 +12,7 @@ import { headers } from 'next/headers'
 import { z } from 'zod'
 import { sendTelegramNotification } from '@/lib/telegram/server'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
+import { updateBookingInAdminBlob } from '@/lib/admin-state-store'
 import { ratelimit } from '@/lib/ratelimit'
 
 const receiptSchema = z.object({
@@ -54,6 +55,18 @@ export async function POST(request: NextRequest) {
 
     const input = validation.data
     const runtimeCfg = await getRuntimeSettings()
+
+    // Attach receipt reference & KYC document info directly to the booking row in /admin Blob state
+    const extraNotes = [
+      input.extraInfo || '',
+      input.paymentReference ? `Receipt Ref: ${input.paymentReference}` : '',
+      input.receiptFileName ? `Files: ${input.receiptFileName}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    if (extraNotes) {
+      await updateBookingInAdminBlob(input.refCode, { extra_info: extraNotes })
+    }
 
     const notified = await sendTelegramNotification({
       type: 'receipt_submitted',

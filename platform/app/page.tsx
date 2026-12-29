@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
+import { getAdminStateBlob } from '@/lib/admin-state-store'
 import { getFallbackCatalog, type CatalogItemView } from '@/lib/catalog-fallback'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getPublicPaymentConfig } from '@/lib/stripe/server'
@@ -147,7 +148,70 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
   }
 
   const fallback = getFallbackCatalog(resolvedNicheId, resolvedMarketId)
-  const finalItems = dbCatalogItems || fallback.items
+  let blobCatalogItems: CatalogItemView[] | null = null
+
+  // Sync Master /admin Fleet edits (prices, locks, new models) onto the operator's active niche storefront!
+  if (!dbCatalogItems && !urlBrand && (!resolvedNicheId || resolvedNicheId === (runtimeCfg.niche || 'yacht'))) {
+    const adminBlob = await getAdminStateBlob()
+    if (adminBlob && Array.isArray(adminBlob.fleet) && adminBlob.fleet.length > 0) {
+      blobCatalogItems = adminBlob.fleet
+        .filter((f) => f.status !== 'inactive')
+        .map((row, idx) => {
+          const matchedSeed = fallback.items.find((it) => it.id === row.id)
+          const divisor = getCurrencyDivisor(row.currency || fallback.market.currency)
+          const major = row.base_price_cents / divisor
+          const isOpen = row.status === 'available' && (row.units_available ?? 1) > 0
+          return {
+            id: row.id,
+            name: row.name,
+            category: row.category || matchedSeed?.category || 'luxury',
+            image:
+              row.images?.hero ||
+              matchedSeed?.image ||
+              fallback.items[idx % fallback.items.length]?.image ||
+              '/images/yacht-hero.webp',
+            baseUsd: Math.round(major / fallback.market.usdRate),
+            basePriceCents: row.base_price_cents,
+            currency: (row.currency || fallback.market.currency) as CatalogItemView['currency'],
+            vatRate: fallback.market.vatRate,
+            capacityLabel: matchedSeed?.capacityLabel || {
+              en: 'VIP Direct Fleet',
+              ru: 'Прямой VIP флот',
+              ar: 'أسطول VIP مباشر',
+            },
+            tag: matchedSeed?.tag || {
+              en: 'Verified Direct',
+              ru: 'Прямой оператор',
+              ar: 'مشغّل مباشر',
+            },
+            specs: {
+              en: row.specs?.en || matchedSeed?.specs.en || row.name,
+              ru: row.specs?.ru || row.specs?.en || matchedSeed?.specs.ru || row.name,
+              ar: row.specs?.ar || row.specs?.en || matchedSeed?.specs.ar || row.name,
+            },
+            amenities: matchedSeed?.amenities || { en: [], ru: [], ar: [] },
+            status: isOpen ? 'available' : 'booked',
+            unitsAvailable: isOpen ? Math.max(1, Number(row.units_available ?? 1)) : 0,
+            nextFreeLabel: matchedSeed?.nextFreeLabel,
+            variants: matchedSeed?.variants
+              ? matchedSeed.variants.map((v) => ({
+                  ...v,
+                  status: isOpen ? v.status : 'booked',
+                }))
+              : [
+                  {
+                    id: 'primary',
+                    colorHex: '#d4af37',
+                    status: isOpen ? 'available' : 'booked',
+                    label: { en: 'Primary Edition', ru: 'Основной вариант', ar: 'الإصدار الأساسي' },
+                  },
+                ],
+          }
+        })
+    }
+  }
+
+  const finalItems = dbCatalogItems || blobCatalogItems || fallback.items
   const runtimeWaDigits = (runtimeCfg.whatsapp || '').replace(/\D/g, '')
   const isPlaceholderWa =
     !runtimeWaDigits ||

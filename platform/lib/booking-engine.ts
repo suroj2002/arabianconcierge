@@ -15,6 +15,7 @@ import {
 } from '@/lib/stripe/server'
 import { sendTelegramNotification } from '@/lib/telegram/server'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
+import { appendBookingToAdminBlob } from '@/lib/admin-state-store'
 import { signBookingVerificationToken } from '@/lib/utils/verify-token'
 import { calculatePrice } from '@/lib/utils/price'
 import { bookingFormSchema } from '@/lib/utils/validation'
@@ -689,6 +690,28 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
   const confirmToken = signBookingVerificationToken(bookingId, 'confirm')
   const rejectToken = signBookingVerificationToken(bookingId, 'reject')
   const runtimeCfg = await getRuntimeSettings()
+
+  // Persist real storefront booking into private Vercel Blob so it appears immediately in /admin -> Bookings!
+  await appendBookingToAdminBlob({
+    id: bookingId,
+    item_id: item.id,
+    customer_name: input.customerName,
+    customer_phone: input.customerPhone,
+    start_date: input.startDate,
+    start_time: input.startTime,
+    total_cents: priceCalc.totalCents,
+    deposit_cents: priceCalc.depositCents,
+    currency: market.currency,
+    payment_status: 'awaiting_verification',
+    extra_info: [
+      input.variantLabel ? `Edition: ${input.variantLabel}` : '',
+      input.extraInfo || '',
+    ]
+      .filter(Boolean)
+      .join(' · ') || null,
+    created_at: new Date().toISOString(),
+    items: { name: `${item.name}${variantText}` },
+  })
 
   await sendTelegramNotification({
     type: 'booking_hold_verification',

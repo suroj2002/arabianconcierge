@@ -294,13 +294,21 @@ export default function AdminDashboardPage() {
         const saved = localStorage.getItem(visitorKey)
         if (saved) {
           const parsed = JSON.parse(saved)
+          const seedInit = getInitialSandboxData(urlNiche, urlBrand)
           setOperator({
-            ...parsed.operator,
+            ...seedInit.operator,
+            ...(parsed.operator || {}),
             niche: urlNiche,
-            brand_name: urlBrand?.trim() || parsed.operator?.brand_name || 'VIP Desk',
+            brand_name: urlBrand?.trim() || parsed.operator?.brand_name || seedInit.operator.brand_name,
           })
-          setFleet(Array.isArray(parsed.fleet) ? parsed.fleet : getInitialSandboxData(urlNiche, urlBrand).fleet)
-          setBookings(Array.isArray(parsed.bookings) ? parsed.bookings : getInitialSandboxData(urlNiche, urlBrand).bookings)
+          setFleet(
+            Array.isArray(parsed.fleet) && parsed.fleet.length > 0 ? parsed.fleet : seedInit.fleet
+          )
+          setBookings(
+            Array.isArray(parsed.bookings) && parsed.bookings.length > 0
+              ? parsed.bookings
+              : seedInit.bookings
+          )
           setLoading(false)
           return
         }
@@ -1161,10 +1169,10 @@ export default function AdminDashboardPage() {
                           className={
                             'rounded-full px-2.5 py-0.5 text-[10px] font-bold ' +
                             (b.payment_status === 'deposit_paid' || b.payment_status === 'full_paid'
-                              ? 'bg-emerald-500/15 text-emerald-500'
+                              ? 'bg-emerald-500/15 text-emerald-700'
                               : b.payment_status === 'cancelled'
-                              ? 'bg-rose-500/15 text-rose-400'
-                              : 'bg-amber-500/15 text-amber-400')
+                              ? 'bg-rose-500/15 text-rose-700'
+                              : 'bg-amber-500/15 text-amber-800')
                           }
                         >
                           {statusLabel}
@@ -1348,8 +1356,8 @@ export default function AdminDashboardPage() {
                           className={
                             'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ' +
                             (item.status === 'available'
-                              ? 'bg-emerald-500/15 text-emerald-500'
-                              : 'bg-amber-500/15 text-amber-400')
+                              ? 'bg-emerald-500/15 text-emerald-700'
+                              : 'bg-amber-500/15 text-amber-800')
                           }
                         >
                           {item.status === 'available'
@@ -1574,12 +1582,12 @@ export default function AdminDashboardPage() {
               <p className="mt-0.5 text-[11px] leading-relaxed opacity-70">{ta(lang, 'gatewaysSub')}</p>
               <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 {[
-                  { name: 'Gemini Live Voice & Chat AI', ok: apiReadiness.geminiLive },
+                  { name: 'Gemini 3 Chat & Knowledge AI', ok: apiReadiness.geminiLive },
+                  { name: 'Vapi WebRTC + ElevenLabs Flash v2.5 Voice AI', ok: apiReadiness.vapiVoice },
                   { name: 'Telegram 1-Click SMS Shield Bot', ok: gatewayStatus.telegramBot },
                   { name: 'USDT (TRC20 / BEP20)', ok: Boolean(operator.usdt_trc20_wallet || operator.usdt_bep20_wallet || gatewayStatus.usdtEnv) },
                   { name: 'Operator Link (Ziina / Tap / Moyasar)', ok: Boolean(operator.payment_link_url) },
-                  { name: 'Vapi + Twilio Outbound Phone AI', ok: apiReadiness.vapiVoice && apiReadiness.twilioTelephony },
-                  { name: 'ElevenLabs Human Voice (EN/RU/AR)', ok: apiReadiness.elevenLabs },
+                  { name: 'Twilio Outbound SIM Phone Line', ok: apiReadiness.twilioTelephony },
                   { name: 'WhatsApp Business Cloud API', ok: apiReadiness.whatsappCloud },
                   { name: 'NOWPayments Auto-USDT Webhook', ok: apiReadiness.nowPaymentsCrypto },
                   { name: 'Stripe / Ziina Card API', ok: gatewayStatus.stripe || gatewayStatus.ziina },
@@ -1593,8 +1601,8 @@ export default function AdminDashboardPage() {
                       className={
                         'shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold ' +
                         (gw.ok
-                          ? 'bg-emerald-500/15 text-emerald-500'
-                          : 'bg-amber-500/15 text-amber-500')
+                          ? 'bg-emerald-500/15 text-emerald-700'
+                          : 'bg-amber-500/15 text-amber-800')
                       }
                     >
                       {gw.ok ? ta(lang, 'connected') : ta(lang, 'readyToConnect')}

@@ -298,6 +298,36 @@ export default function BookingModal({
 
       // Place a 15-minute HOLD on ONLY the chosen color/variant (other colors stay open!)
       onSlotLocked(item.id, selectedVariantId, 'hold', data.refCode)
+      // Also mirror into visitor's browser-isolated ?sandbox=1 Admin key so "Try Admin" shows their test booking immediately!
+      try {
+        const vKey = `ac_visitor_sandbox_${niche.id}_v1`
+        const rawV = localStorage.getItem(vKey)
+        const parsedV = rawV ? JSON.parse(rawV) : null
+        const div = getCurrencyDivisor(item.currency)
+        const durMult = calc.dur.mult
+        const totCents = Math.round(item.basePriceCents * durMult * (1 + item.vatRate))
+        const depCents = Math.round(totCents * 0.2)
+        const vBooking = {
+          id: data.bookingId || `${data.refCode.toLowerCase()}-test`,
+          item_id: item.id,
+          customer_name: form.name,
+          customer_phone: form.phone,
+          start_date: form.date || tomorrow,
+          start_time: form.time || '17:00',
+          total_cents: totCents || Math.round(1000 * div),
+          deposit_cents: depCents || Math.round(200 * div),
+          currency: item.currency,
+          payment_status: 'awaiting_verification',
+          extra_info: combinedExtraInfo || null,
+          created_at: new Date().toISOString(),
+          items: { name: item.name },
+        }
+        const nextV = {
+          ...(parsedV || {}),
+          bookings: [vBooking, ...(Array.isArray(parsedV?.bookings) ? parsedV.bookings : [])],
+        }
+        localStorage.setItem(vKey, JSON.stringify(nextV))
+      } catch {}
       setSecondsLeft(15 * 60)
       setPaymentStep({
         refCode: data.refCode,

@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { verifyBookingVerificationToken } from '@/lib/utils/verify-token'
+import { updateBookingInAdminBlob } from '@/lib/admin-state-store'
 
 function renderHtmlCard(params: {
   title: string
@@ -146,7 +147,11 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Fallback for live-pitch mode (query params carry display context)
+  // Fallback / Blob-synced mode: update booking status in /admin private Blob immediately!
+  await updateBookingInAdminBlob(bookingId, {
+    payment_status: action === 'confirm' ? 'deposit_paid' : 'cancelled',
+  })
+
   if (action === 'confirm') {
     const clientDigits = (sp.get('phone') || '').replace(/\D/g, '')
     const clientName = sp.get('name') || 'VIP Guest'
