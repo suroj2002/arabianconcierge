@@ -6,6 +6,7 @@ import Link from 'next/link'
 import {
   Check,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -86,12 +87,15 @@ function formatAdminMoney(amountCents: number, currency: string): string {
   })} ${currency || 'AED'}`
 }
 
-function getInitialSandboxData(): {
+function getInitialSandboxData(
+  nicheId: NicheId = 'yacht',
+  brandOverride?: string
+): {
   operator: OperatorSettings
   fleet: FleetRow[]
   bookings: BookingRow[]
 } {
-  const fb = getFallbackCatalog('yacht', 'dubai')
+  const fb = getFallbackCatalog(nicheId, 'dubai')
   const fleet: FleetRow[] = fb.items.map((it) => ({
     id: it.id,
     name: it.name,
@@ -106,48 +110,50 @@ function getInitialSandboxData(): {
   }))
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const itemA = fleet[0]
+  const itemB = fleet[Math.min(2, fleet.length - 1)] || fleet[0]
   const bookings: BookingRow[] = [
     {
       id: 'b81f2a10-demo-0001',
-      item_id: fleet[0].id,
+      item_id: itemA.id,
       customer_name: 'Omar Al Mansoori',
       customer_phone: '+971504412290',
       start_date: tomorrow,
       start_time: '17:30',
-      total_cents: 665280,
-      deposit_cents: 133056,
-      currency: 'AED',
+      total_cents: itemA.base_price_cents * 2,
+      deposit_cents: Math.round(itemA.base_price_cents * 2 * 0.2),
+      currency: itemA.currency,
       payment_status: 'awaiting_verification',
-      extra_info: '14 guests · Sunset Birthday Cruise',
+      extra_info: 'VIP Direct Reservation',
       created_at: new Date().toISOString(),
-      items: { name: fleet[0].name },
+      items: { name: itemA.name },
     },
     {
       id: 'c42d9e11-demo-0002',
-      item_id: fleet[2].id,
+      item_id: itemB.id,
       customer_name: 'Alexander Petrov',
       customer_phone: '+971589012345',
       start_date: tomorrow,
       start_time: '14:00',
-      total_cents: 262500,
-      deposit_cents: 52500,
-      currency: 'AED',
+      total_cents: itemB.base_price_cents * 2,
+      deposit_cents: Math.round(itemB.base_price_cents * 2 * 0.2),
+      currency: itemB.currency,
       payment_status: 'deposit_paid',
-      extra_info: '8 guests · Palm Jumeirah Tour',
+      extra_info: 'Confirmed 20% Deposit',
       created_at: new Date().toISOString(),
-      items: { name: fleet[2].name },
+      items: { name: itemB.name },
     },
   ]
 
   return {
     operator: {
-      brand_name: 'POSEIDON YACHTS DUBAI',
+      brand_name: brandOverride?.trim() || fb.niche.defaultBrand,
       market: 'dubai',
-      niche: 'yacht',
+      niche: nicheId,
       whatsapp: '',
       telegram_chat_id: '',
       payment_mode: 'payment_link',
-      payment_link_url: 'https://pay.ziina.com/poseidonyachts',
+      payment_link_url: '',
       usdt_trc20_wallet: '',
       usdt_bep20_wallet: '',
     },
@@ -161,6 +167,7 @@ export default function AdminDashboardPage() {
   const [lang, setLang] = useState<Lang>('en')
   const [tab, setTab] = useState<AdminTab>('analytics')
   const [sandboxMode, setSandboxMode] = useState(false)
+  const [isPublicVisitorSandbox, setIsPublicVisitorSandbox] = useState(false)
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'awaiting' | 'locked' | 'released'>('all')
 
@@ -248,13 +255,18 @@ export default function AdminDashboardPage() {
   }
 
   function persistSandbox(nextOp: OperatorSettings, nextFleet: FleetRow[], nextBookings: BookingRow[]) {
+    const storageKey = isPublicVisitorSandbox
+      ? `ac_visitor_sandbox_${nextOp.niche}_v1`
+      : SANDBOX_STORAGE_KEY
     try {
       localStorage.setItem(
-        SANDBOX_STORAGE_KEY,
+        storageKey,
         JSON.stringify({ operator: nextOp, fleet: nextFleet, bookings: nextBookings })
       )
     } catch {}
-    // Also persist fleet & bookings globally to private cloud storage (syncs desktop <-> mobile)
+    // Never write visitor ?sandbox=1 demo edits to global cloud state!
+    if (isPublicVisitorSandbox) return
+    // Master Admin only: persist fleet & bookings globally to private cloud storage
     fetch('/api/admin/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -263,7 +275,45 @@ export default function AdminDashboardPage() {
   }
 
   const loadAll = useCallback(async () => {
-    // 1. Always enforce server-side admin password authentication first
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+    const urlSandbox = params?.get('sandbox') === '1'
+    const rawNiche = params?.get('niche')
+    const urlNiche: NicheId =
+      rawNiche === 'yacht' || rawNiche === 'rental' || rawNiche === 'stays' || rawNiche === 'chauffeur'
+        ? rawNiche
+        : 'yacht'
+    const urlBrand = params?.get('brand') || undefined
+
+    // 0. Public Visitor Self-Test Sandbox (?sandbox=1): 100% browser-isolated, zero master auth or cloud writes
+    if (urlSandbox) {
+      setIsPublicVisitorSandbox(true)
+      setSandboxMode(true)
+      const visitorKey = `ac_visitor_sandbox_${urlNiche}_v1`
+      try {
+        const saved = localStorage.getItem(visitorKey)
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          setOperator({
+            ...parsed.operator,
+            niche: urlNiche,
+            brand_name: urlBrand?.trim() || parsed.operator?.brand_name || 'VIP Desk',
+          })
+          setFleet(Array.isArray(parsed.fleet) ? parsed.fleet : getInitialSandboxData(urlNiche, urlBrand).fleet)
+          setBookings(Array.isArray(parsed.bookings) ? parsed.bookings : getInitialSandboxData(urlNiche, urlBrand).bookings)
+          setLoading(false)
+          return
+        }
+      } catch {}
+      const initVisitor = getInitialSandboxData(urlNiche, urlBrand)
+      setOperator(initVisitor.operator)
+      setFleet(initVisitor.fleet)
+      setBookings(initVisitor.bookings)
+      setLoading(false)
+      return
+    }
+
+    // 1. Master Admin: Always enforce server-side admin password authentication first
     try {
       const authRes = await fetch('/api/admin/auth', { cache: 'no-store' })
       const authJson = await authRes.json().catch(() => null)
@@ -613,7 +663,12 @@ export default function AdminDashboardPage() {
 
   async function saveSettings(e: React.FormEvent) {
     e.preventDefault()
-    // Save to server-side runtime settings API so live storefront immediately receives wallets & Telegram ID!
+    if (isPublicVisitorSandbox) {
+      persistSandbox(operator, fleet, bookings)
+      flashNotice(ta(lang, 'savedOk'))
+      return
+    }
+    // Master Admin: Save to server-side runtime settings API so live storefront immediately receives wallets & Telegram ID!
     try {
       await fetch('/api/admin/settings', {
         method: 'POST',
@@ -738,10 +793,60 @@ export default function AdminDashboardPage() {
     locked: bookings.filter((b) => ['deposit_paid', 'full_paid'].includes(b.payment_status)).length,
   }
 
+  function exportAdminCsv() {
+    const header = ['Type', 'ID', 'Client', 'Phone', 'Model', 'Date/Time', 'Total', 'Deposit (20%)', 'Currency', 'Status/Outcome']
+    const rows: string[][] = [
+      ...bookings.map((b) => {
+        const div = getCurrencyDivisor(b.currency)
+        return [
+          'BOOKING',
+          b.id,
+          b.customer_name,
+          b.customer_phone,
+          b.items?.name || b.item_id,
+          `${b.start_date} ${b.start_time}`,
+          String(b.total_cents / div),
+          String(b.deposit_cents / div),
+          b.currency,
+          b.payment_status,
+        ]
+      }),
+      ...voiceCalls.map((c) => {
+        const div = getCurrencyDivisor(c.currency)
+        return [
+          'VOICE_CALL',
+          c.id,
+          c.customer_name,
+          c.customer_phone,
+          c.item_name,
+          c.created_at,
+          String(c.total_cents / div),
+          String(c.deposit_cents / div),
+          c.currency,
+          `${c.outcome}${c.rejection_reason ? ` (${c.rejection_reason})` : ''}`,
+        ]
+      }),
+    ]
+    const csvContent =
+      '\uFEFF' +
+      [header, ...rows]
+        .map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n')
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${(operator.brand_name || 'concierge').toLowerCase().replace(/\s+/g, '-')}-report.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
   if (loading) return <main className="p-8 text-sm opacity-70">…</main>
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-6">
+    <main data-niche={operator.niche} className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-6">
       {/* Header */}
       <header className="luxury-card flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
         <div>
@@ -772,6 +877,14 @@ export default function AdminDashboardPage() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={exportAdminCsv}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--muted)]/60 px-3.5 py-2 text-xs font-bold transition hover:border-[var(--ring)]"
+          >
+            <Download size={13} />
+            <span>CSV</span>
+          </button>
           <Link
             href={liveBrandedUrl}
             className="btn-gold-luxury inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
@@ -779,13 +892,15 @@ export default function AdminDashboardPage() {
             <span>{ta(lang, 'liveFront')}</span>
             <ExternalLink size={13} />
           </Link>
-          <button
-            type="button"
-            onClick={signOut}
-            className="rounded-full border border-[var(--border)] bg-[var(--muted)]/50 px-4 py-2 text-xs font-bold transition hover:border-[var(--ring)]"
-          >
-            {ta(lang, 'signOut')}
-          </button>
+          {!isPublicVisitorSandbox && (
+            <button
+              type="button"
+              onClick={signOut}
+              className="rounded-full border border-[var(--border)] bg-[var(--muted)]/50 px-4 py-2 text-xs font-bold transition hover:border-[var(--ring)]"
+            >
+              {ta(lang, 'signOut')}
+            </button>
+          )}
         </div>
       </header>
 
@@ -816,14 +931,14 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="luxury-card border-emerald-500/25 p-4 sm:p-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
             {ta(lang, 'kpiPurchased')}
           </p>
           <div className="mt-1.5 flex items-baseline gap-2">
-            <p className="text-3xl font-extrabold text-emerald-400">
+            <p className="text-3xl font-extrabold text-emerald-700">
               <bdi dir="ltr">{callAnalytics.purchasedCount}</bdi>
             </p>
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
               <bdi dir="ltr">{callAnalytics.conversionRatePct}%</bdi>
             </span>
           </div>
@@ -833,10 +948,10 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="luxury-card border-rose-500/25 p-4 sm:p-5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
             {ta(lang, 'kpiRejected')}
           </p>
-          <p className="mt-1.5 text-3xl font-extrabold text-rose-400">
+          <p className="mt-1.5 text-3xl font-extrabold text-rose-700">
             <bdi dir="ltr">{callAnalytics.rejectedCount}</bdi>
           </p>
           <p className="mt-1 truncate text-[11px] opacity-65">
@@ -872,7 +987,9 @@ export default function AdminDashboardPage() {
             ['bookings', `${ta(lang, 'tabBookings')} (${bookings.length})`],
             ['fleet', `${ta(lang, 'tabFleet')} (${fleet.length})`],
             ['settings', ta(lang, 'tabSettings')],
-            ['security', `🔐 ${ta(lang, 'tabSecurity')}`],
+            ...(!isPublicVisitorSandbox
+              ? ([['security', `🔐 ${ta(lang, 'tabSecurity')}`]] as Array<[AdminTab, string]>)
+              : []),
           ] as Array<[AdminTab, string]>
         ).map(([id, label]) => (
           <button

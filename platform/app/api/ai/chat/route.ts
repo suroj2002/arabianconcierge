@@ -59,6 +59,8 @@ export async function POST(request: NextRequest) {
       market,
       sessionId,
       lockedItemIds = [],
+      allowedUpsells,
+      customRules,
       history = [],
     } = validation.data
 
@@ -213,6 +215,8 @@ export async function POST(request: NextRequest) {
       payBadges,
       packagesText,
       catalogText,
+      allowedUpsells,
+      customRules,
       lang,
       niche,
     })
@@ -323,6 +327,8 @@ function buildSystemInstruction(params: {
   payBadges: string
   packagesText: string
   catalogText: string
+  allowedUpsells?: string
+  customRules?: string
   lang: Lang
   niche: NicheId
 }): string {
@@ -352,7 +358,7 @@ PACKAGES & MULTIPLIERS:
 ${params.packagesText}
 
 VERIFIED LIVE CATALOG:
-${params.catalogText}`
+${params.catalogText}${params.allowedUpsells ? `\n\nAPPROVED ADD-ONS (OFFER ONLY THESE, NEVER OFFER UNLISTED/DISABLED SERVICES):\n${params.allowedUpsells}` : ''}${params.customRules ? `\n\nBROKER STRICT POLICIES:\n${params.customRules}` : ''}`
 }
 
 async function callGeminiOrSmartFallback(params: {

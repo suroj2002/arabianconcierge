@@ -136,6 +136,8 @@ export const aiChatSchema = z.object({
   market: marketSchema,
   sessionId: z.string().min(1).max(120),
   lockedItemIds: z.array(z.string().max(160)).max(80).optional(),
+  allowedUpsells: z.string().max(600).optional(),
+  customRules: z.string().max(1200).optional(),
   history: z
     .array(
       z.object({

@@ -5,6 +5,7 @@ import { MessageSquareText, Send, Sparkles, X } from 'lucide-react'
 import type { MarketId, NicheId } from '@/lib/types/database'
 import type { ChatHistoryEntry } from './BookingModal'
 import { t, type Lang } from '@/lib/i18n-ui'
+import { loadSandboxState } from '@/lib/sandbox-store'
 
 interface AiConciergeWidgetProps {
   lang: Lang
@@ -70,6 +71,16 @@ export default function AiConciergeWidget({
     setLoading(true)
 
     try {
+      const sb = loadSandboxState()
+      const enabledUpsells = (sb.upsellsByNiche[niche] || [])
+        .filter((u) => u.enabled)
+        .map((u) => `${u.name[lang]} (${u.priceLabel})`)
+        .join('; ')
+      const customRules = sb.knowledgeRules
+        .slice(0, 6)
+        .map((r) => `${r.title[lang]}: ${r.body[lang]}`)
+        .join(' | ')
+
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -82,6 +93,8 @@ export default function AiConciergeWidget({
           market,
           sessionId,
           lockedItemIds,
+          allowedUpsells: enabledUpsells || 'none',
+          customRules: customRules.slice(0, 1150) || undefined,
           history: recentHistory,
         }),
       })

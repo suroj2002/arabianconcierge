@@ -47,10 +47,14 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  // Supports EITHER Vapi/Retell webhook secret OR authenticated admin session
-  const webhookSecret = process.env.VOICE_WEBHOOK_SECRET || ''
-  const incomingSecret = request.headers.get('x-voice-webhook-secret') || ''
-  const isWebhook = Boolean(webhookSecret && incomingSecret === webhookSecret)
+  // Supports Vapi native header (x-vapi-secret), custom webhook header, OR authenticated admin session
+  const webhookSecret = (process.env.VOICE_WEBHOOK_SECRET || '').trim()
+  const incomingSecret = (
+    request.headers.get('x-vapi-secret') ||
+    request.headers.get('x-voice-webhook-secret') ||
+    ''
+  ).trim()
+  const isWebhook = Boolean(webhookSecret && incomingSecret && incomingSecret === webhookSecret)
 
   if (!isWebhook) {
     const authed = await isAdminAuthenticated()
@@ -62,9 +66,19 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
 
-    // Normalize Vapi end-of-call-report webhook automatically when connected later!
+    // Acknowledge non-final Vapi server events cleanly with 200 OK
+    if (body?.message?.type && body.message.type !== 'end-of-call-report') {
+      return NextResponse.json({ success: true, received: body.message.type })
+    }
+
+    // Normalize Vapi end-of-call-report webhook with real MP3 recording URL & AI summary!
     if (body?.message?.type === 'end-of-call-report') {
       const msg = body.message
+      const vars =
+        msg.call?.assistantOverrides?.variableValues ||
+        msg.assistantOverrides?.variableValues ||
+        msg.call?.metadata ||
+        {}
       const rawTurns: TranscriptTurn[] = Array.isArray(msg.artifact?.messages)
         ? msg.artifact.messages
             .filter((m: any) => m?.role === 'assistant' || m?.role === 'user' || m?.role === 'bot')
@@ -77,21 +91,44 @@ export async function POST(request: NextRequest) {
         : []
 
       const classified = classifyCallOutcomeFromText(rawTurns)
+      const isWebCall = msg.call?.type === 'webCall'
+      const resolvedLang = (['en', 'ru', 'ar'].includes(vars.lang) ? vars.lang : 'en') as Lang
+      const recordingUrl =
+        msg.artifact?.recordingUrl ||
+        msg.artifact?.stereoRecordingUrl ||
+        msg.recordingUrl ||
+        null
+
       const vapiRecord: VoiceCallRecord = {
         id: String(msg.call?.id || `vapi-${Date.now()}`),
-        customer_name: String(msg.call?.customer?.name || 'VIP Caller'),
-        customer_phone: String(msg.call?.customer?.number || '+971500000000'),
-        item_name: String(msg.call?.metadata?.item_name || 'VIP Fleet Inquiry'),
-        lang: (['en', 'ru', 'ar'].includes(msg.call?.metadata?.lang) ? msg.call.metadata.lang : 'en') as Lang,
-        direction: msg.call?.type === 'inboundPhoneCall' ? 'inbound' : 'outbound_callback',
+        customer_name: String(
+          msg.call?.customer?.name || (isWebCall ? 'Live WebRTC Voice Guest' : 'VIP Caller')
+        ),
+        customer_phone: isWebCall
+          ? 'WebRTC Live Audio'
+          : String(msg.call?.customer?.number || '+971500000000'),
+        item_name: String(vars.flagshipName || vars.item_name || 'VIP Fleet Inquiry'),
+        lang: resolvedLang,
+        direction: isWebCall
+          ? 'web_voice'
+          : msg.call?.type === 'inboundPhoneCall'
+          ? 'inbound'
+          : 'outbound_callback',
         outcome: classified.outcome,
         rejection_reason: classified.rejection_reason,
-        duration_sec: Math.round(Number(msg.durationSeconds || 60)),
-        deposit_cents: Number(msg.call?.metadata?.deposit_cents || 0),
-        total_cents: Number(msg.call?.metadata?.total_cents || 0),
-        currency: msg.call?.metadata?.currency || 'AED',
-        recording_url: msg.artifact?.recordingUrl || msg.recordingUrl || null,
-        ai_summary: String(msg.analysis?.summary || 'Live AI phone consultation completed.'),
+        duration_sec: Math.max(5, Math.round(Number(msg.durationSeconds || 45))),
+        deposit_cents: Number(vars.deposit_cents || 0),
+        total_cents: Number(vars.total_cents || 0),
+        currency: (['AED', 'SAR', 'QAR', 'OMR'].includes(vars.currency) ? vars.currency : 'AED') as
+          | 'AED'
+          | 'SAR'
+          | 'QAR'
+          | 'OMR',
+        recording_url: recordingUrl,
+        ai_summary: String(
+          msg.analysis?.summary ||
+            `Live Vapi voice consultation (${rawTurns.length} turns${recordingUrl ? ', MP3 recorded' : ''}).`
+        ),
         transcript: rawTurns,
         created_at: new Date().toISOString(),
       }

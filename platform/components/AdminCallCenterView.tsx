@@ -212,7 +212,7 @@ export default function AdminCallCenterView({
                 </h2>
                 <p className="mt-0.5 text-xs opacity-70">{ta(lang, 'funnelSub')}</p>
               </div>
-              <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 text-xs font-extrabold text-emerald-400">
+              <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-extrabold text-emerald-700">
                 {ta(lang, 'conversionLabel')}: <bdi dir="ltr">{analytics.conversionRatePct}%</bdi>
               </span>
             </div>
@@ -266,7 +266,7 @@ export default function AdminCallCenterView({
                       cy="70"
                       r={radius}
                       fill="transparent"
-                      stroke="rgba(255,255,255,0.08)"
+                      stroke="var(--muted)"
                       strokeWidth="16"
                     />
                     {donutSlices.map((s) => (
@@ -480,16 +480,21 @@ export default function AdminCallCenterView({
                     <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-extrabold uppercase">
                       {call.lang}
                     </span>
+                    {call.recording_url && (
+                      <span className="rounded-full border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[10px] font-extrabold text-sky-700">
+                        🎧 MP3
+                      </span>
+                    )}
 
                     {call.outcome === 'purchased' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                         <CheckCircle2 size={12} />
                         <span>
                           {ta(lang, outKey)} · <bdi dir="ltr">{formatMoney(call.deposit_cents, call.currency)}</bdi>
                         </span>
                       </span>
                     ) : call.outcome === 'rejected' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-400">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
                         <XCircle size={12} />
                         <span>
                           {ta(lang, outKey)}
@@ -497,7 +502,7 @@ export default function AdminCallCenterView({
                         </span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
                         <Clock size={12} />
                         <span>{ta(lang, outKey)}</span>
                       </span>
@@ -602,7 +607,7 @@ export default function AdminCallCenterView({
                                 'mt-0.5 shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase ' +
                                 (turn.speaker === 'ai'
                                   ? 'bg-[var(--ring)]/20 text-[var(--ring)]'
-                                  : 'bg-white/10 opacity-85')
+                                  : 'border border-[var(--border)] bg-[var(--card-solid)] opacity-90')
                               }
                             >
                               {turn.speaker === 'ai' ? 'AI' : 'Client'} · <bdi dir="ltr">{turn.time}</bdi>

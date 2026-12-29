@@ -149,8 +149,8 @@ export default function CatalogClient({
               <span className="truncate font-serif-display text-[13px] font-bold tracking-[0.05em] [unicode-bidi:plaintext] sm:text-lg sm:tracking-[0.12em]">
                 {brandName}
               </span>
-              <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-400 md:inline-flex">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 md:inline-flex">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                 <span>{t(lang, 'liveDeskOnline')}</span>
               </span>
               {isDemoCatalog && (
@@ -638,6 +638,9 @@ export default function CatalogClient({
           currency={flagship.currency}
           totalCents={flagship.basePriceCents}
           depositCents={Math.round(flagship.basePriceCents * 0.2)}
+          items={items}
+          durations={niche.durations}
+          unitLabel={niche.unitLabel[lang]}
           operatorId={operatorId}
           lockedItemIds={lockedItemIds}
           messages={aiMessages}

@@ -3,9 +3,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Mic, MicOff, PhoneCall, Send, Sparkles, Volume2, X } from 'lucide-react'
 import type { MarketId, NicheId } from '@/lib/types/database'
+import type { CatalogItemView } from '@/lib/catalog-fallback'
 import type { ChatHistoryEntry } from './BookingModal'
 import { t, type Lang } from '@/lib/i18n-ui'
-import { loadSandboxState, type VoiceTierId } from '@/lib/sandbox-store'
+import { loadSandboxState, saveSandboxState, type VoiceTierId } from '@/lib/sandbox-store'
+
+function formatSpokenModelName(raw: string, lang: Lang): string {
+  let out = raw
+    .replace(/S[\s-]?680(\s*Class)?/gi, lang === 'ru' ? 'Майбах Эс 680' : lang === 'ar' ? 'مايباخ إس 680' : 'Maybach S 680')
+    .replace(/S[\s-]?621(\.\s*Class)?/gi, lang === 'ru' ? 'Майбах Эс 680' : 'Maybach S 680')
+    .replace(/G[\s-]?63/gi, lang === 'ru' ? 'Джи 63' : 'G 63')
+    .replace(/(\d+)\s*ft\b/gi, (_, n) => (lang === 'ru' ? `${n} футов` : lang === 'ar' ? `${n} قدم` : `${n}-foot`))
+    .replace(/(\d+)\s*BR\b/gi, (_, n) => (lang === 'ru' ? `${n} спальни` : lang === 'ar' ? `${n} غرف` : `${n}-bedroom`))
+  return out
+}
 
 interface VoiceConciergeModalProps {
   lang: Lang
@@ -17,6 +28,9 @@ interface VoiceConciergeModalProps {
   currency: 'AED' | 'SAR' | 'QAR' | 'OMR'
   totalCents: number
   depositCents: number
+  items?: CatalogItemView[]
+  durations?: Array<{ value: string; label: Record<Lang, string>; mult: number }>
+  unitLabel?: string
   operatorId?: string
   lockedItemIds: string[]
   messages: ChatHistoryEntry[]
@@ -35,6 +49,9 @@ export default function VoiceConciergeModal({
   currency,
   totalCents,
   depositCents,
+  items = [],
+  durations = [],
+  unitLabel = '',
   operatorId,
   lockedItemIds,
   messages,
@@ -168,6 +185,16 @@ export default function VoiceConciergeModal({
     setThinking(true)
 
     try {
+      const sb = loadSandboxState()
+      const enabledUpsells = (sb.upsellsByNiche[niche] || [])
+        .filter((u) => u.enabled)
+        .map((u) => `${u.name[lang]} (${u.priceLabel})`)
+        .join('; ')
+      const customRules = sb.knowledgeRules
+        .slice(0, 6)
+        .map((r) => `${r.title[lang]}: ${r.body[lang]}`)
+        .join(' | ')
+
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -180,6 +207,8 @@ export default function VoiceConciergeModal({
           market,
           sessionId,
           lockedItemIds,
+          allowedUpsells: enabledUpsells || 'none',
+          customRules: customRules.slice(0, 1150) || undefined,
           history: historySnapshot,
         }),
       })
@@ -285,6 +314,12 @@ export default function VoiceConciergeModal({
           clearInterval(vapiTimerRef.current)
           vapiTimerRef.current = null
         }
+        const elapsedSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+        if (elapsedSec >= 4) {
+          const usedMinAdd = Math.max(1, Math.ceil(elapsedSec / 60))
+          const sb = loadSandboxState()
+          saveSandboxState({ ...sb, usedMinutes: sb.usedMinutes + usedMinAdd })
+        }
         setVapiActive(false)
         setVapiConnecting(false)
         setListening(false)
@@ -325,36 +360,76 @@ export default function VoiceConciergeModal({
         .filter((u) => u.enabled)
         .map((u) => `${u.name[lang]} (${u.priceLabel})`)
         .join(', ')
+      const strictRules = sandbox.knowledgeRules
+        .slice(0, 6)
+        .map((r) => `${r.title[lang]}: ${r.body[lang]}`)
+        .join(' | ')
       const divisor = currency === 'OMR' ? 1000 : 100
       const totalMajor = Math.round(totalCents / divisor)
       const depositMajor = Math.round(depositCents / divisor)
 
+      const fullCatalogSummary =
+        items.length > 0
+          ? items
+              .map((it) => {
+                const itDiv = it.currency === 'OMR' ? 1000 : 100
+                const baseMaj = Math.round(it.basePriceCents / itDiv)
+                const depMaj = Math.round(baseMaj * (1 + it.vatRate) * 0.2)
+                const colorStatus = it.variants
+                  .map((v) => {
+                    const isLocked = v.status !== 'available' || lockedItemIds.includes(`${it.id}:${v.id}`)
+                    return `${v.label[lang]} (${isLocked ? 'BOOKED' : 'OPEN'})`
+                  })
+                  .join(', ')
+                return `- ${formatSpokenModelName(it.name, lang)}: ${baseMaj.toLocaleString()} ${it.currency} ${unitLabel} (20% deposit ~${depMaj.toLocaleString()} ${it.currency}) | Colors/Units: ${colorStatus}`
+              })
+              .join('\n')
+          : `- ${formatSpokenModelName(flagshipName, lang)}: ${totalMajor.toLocaleString()} ${currency}`
+
+      const packagesSummary =
+        durations.length > 0
+          ? durations.map((d) => `${d.label[lang]} (x${d.mult})`).join(' | ')
+          : 'Standard packages'
+
+      const spokenFlagship = formatSpokenModelName(flagshipName, lang)
       const langNames: Record<Lang, string> = {
         en: 'English',
         ru: 'Russian (Русский)',
         ar: 'Arabic (العربية)',
       }
       const firstMessages: Record<Lang, string> = {
-        en: `Welcome to ${brandName}. I am your private VIP concierge for ${flagshipName}. How may I assist you today?`,
-        ru: `Здравствуйте! Вы позвонили в ${brandName}. Я ваш персональный VIP-консьерж по ${flagshipName}. Чем могу помочь?`,
-        ar: `أهلاً بك في ${brandName}. أنا مساعدك الشخصي لخدمة VIP بخصوص ${flagshipName}. كيف يمكنني مساعدتك اليوم؟`,
+        en: `Welcome to ${brandName}. I am your private VIP concierge. How may I assist you with ${spokenFlagship} or any model in our fleet today?`,
+        ru: `Здравствуйте! Вы позвонили в ${brandName}. Я ваш персональный VIP-консьерж. Подсказать наличие и стоимость по ${spokenFlagship} или другим моделям нашего флота?`,
+        ar: `أهلاً بك في ${brandName}. أنا مساعدك الشخصي لخدمة كبار الشخصيات. كيف يمكنني مساعدتك اليوم بخصوص ${spokenFlagship} أو بقية أسطولنا؟`,
       }
+
+      const selectedVoiceConfig =
+        voiceTier === 'eco'
+          ? {
+              provider: 'vapi',
+              voiceId: 'Elliot',
+              version: '2',
+              language: 'auto',
+            }
+          : {
+              provider: '11labs',
+              voiceId: 'EXAVITQu4vr4xnSDxMaL',
+              model: 'eleven_flash_v2_5',
+              stability: 0.45,
+              similarityBoost: 0.8,
+            }
 
       const assistantOverrides: any = {
         firstMessage: firstMessages[lang],
+        silenceTimeoutSeconds: 30,
+        maxDurationSeconds: 240,
         transcriber: {
           provider: 'soniox',
           model: 'stt-rt-v5',
           languages: ['en', 'ru', 'ar'],
           fallbackPlan: { autoFallback: { enabled: true } },
         },
-        voice: {
-          provider: '11labs',
-          voiceId: 'EXAVITQu4vr4xnSDxMaL',
-          model: 'eleven_flash_v2_5',
-          stability: 0.45,
-          similarityBoost: 0.8,
-        },
+        voice: selectedVoiceConfig,
         model: {
           provider: 'vapi',
           model: 'sapien',
@@ -362,15 +437,17 @@ export default function VoiceConciergeModal({
             {
               role: 'system',
               content:
-                `You are Sarah, the 24/7 private VIP voice concierge for ${brandName} in ${market}. ` +
-                `Speak warmly and naturally like a real Five-Star concierge. ` +
+                `You are the 24/7 private VIP voice concierge for ${brandName} in ${market}. ` +
+                `Speak warmly, naturally, and concisely like a real Five-Star concierge. Pronounce model numbers clearly (for example Maybach S 680, 85 feet / 85 футов). ` +
                 `LANGUAGE CONTROL (ENGLISH, RUSSIAN, ARABIC ONLY): ` +
-                `Start the conversation in ${langNames[lang]}. ` +
+                `Start in ${langNames[lang]}. ` +
                 `If the caller explicitly asks to switch to English, Russian, or Arabic — OR speaks a clear full sentence in one of those three languages — immediately switch to that language, briefly acknowledge, and stay in it. ` +
-                `Do NOT switch languages on short filler words like "alo", "ok", "yes", or numbers. NEVER use any language outside English, Russian, and Arabic. ` +
-                `Current featured option: ${flagshipName}, price ${totalMajor.toLocaleString()} ${currency} (20% refundable deposit: ${depositMajor.toLocaleString()} ${currency}). ` +
-                `Verified available add-ons (offer ONLY these): ${enabledUpsells || 'none'}. ` +
-                `Keep replies short (1–2 natural spoken sentences) and never invent unlisted prices or services.`,
+                `Do NOT switch languages on short filler words like "alo", "ok", "yes", or numbers. NEVER use any language outside English, Russian, and Arabic.\n\n` +
+                `FULL VERIFIED FLEET & LIVE AVAILABILITY:\n${fullCatalogSummary}\n\n` +
+                `PACKAGES & DISCOUNTS:\n${packagesSummary}\n\n` +
+                `APPROVED ADD-ONS (offer ONLY these, NEVER mention disabled services): ${enabledUpsells || 'none'}.\n` +
+                `STRICT POLICIES: ${strictRules || '20% refundable deposit locks any open slot; free cancellation 24h prior.'}\n` +
+                `Keep every spoken turn short (1–2 sentences) and never invent unlisted prices or services.`,
             },
           ],
         },
@@ -379,6 +456,9 @@ export default function VoiceConciergeModal({
           flagshipName,
           market,
           lang,
+          currency,
+          total_cents: totalCents,
+          deposit_cents: depositCents,
           priceContext: `${totalMajor.toLocaleString()} ${currency} (20% deposit: ${depositMajor.toLocaleString()} ${currency})`,
           allowedUpsells: enabledUpsells || 'none',
         },
@@ -393,7 +473,7 @@ export default function VoiceConciergeModal({
   }
 
   function toggleMicrophone() {
-    if (voiceTier === 'vip' && vapiConfig.enabled) {
+    if (vapiConfig.enabled) {
       void toggleVapiLiveCall()
       return
     }
@@ -590,7 +670,7 @@ export default function VoiceConciergeModal({
                 {vapiConnecting
                   ? lang === 'ru' ? 'Подключение живого звонка…' : lang === 'ar' ? 'جارٍ الاتصال المباشر…' : 'Connecting live voice call…'
                   : vapiActive
-                  ? `${lang === 'ru' ? 'В эфире' : lang === 'ar' ? 'مكالمة مباشرة' : 'Live call'} · ${String(Math.floor(vapiSeconds / 60)).padStart(2, '0')}:${String(vapiSeconds % 60).padStart(2, '0')} / 03:00`
+                  ? `${lang === 'ru' ? 'В эфире' : lang === 'ar' ? 'مكالمة مباشرة' : 'Live call'} · ${String(Math.floor(vapiSeconds / 60)).padStart(2, '0')}:${String(vapiSeconds % 60).padStart(2, '0')} / 04:00`
                   : listening
                   ? t(lang, 'voiceListening')
                   : speaking

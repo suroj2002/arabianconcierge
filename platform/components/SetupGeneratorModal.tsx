@@ -35,6 +35,16 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
     return `${origin}/${niche}?${params.toString()}`
   }, [market, niche, lang, brand, wa, paylink, usdt])
 
+  const generatedAdminSandboxUrl = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://arabianconcierge.com'
+    const params = new URLSearchParams()
+    params.set('sandbox', '1')
+    params.set('niche', niche)
+    if (brand.trim()) params.set('brand', brand.trim())
+    return `${origin}/admin?${params.toString()}`
+  }, [niche, brand])
+
   const step1Message = useMemo(() => {
     const b = brand.trim() || 'your team'
     const c = CITY_LABEL[market]
@@ -202,6 +212,31 @@ export default function SetupGeneratorModal({ onClose }: { onClose: () => void }
               </div>
             </div>
             <p className="break-all font-mono text-[11px] opacity-80">{generatedUrl}</p>
+          </div>
+
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--muted)] p-3">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="font-bold text-[var(--ring)]">Isolated Broker Admin Sandbox URL (No Password · Safe)</span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={generatedAdminSandboxUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  Open <ExternalLink size={12} />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => copyText('admin_url', generatedAdminSandboxUrl)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1 font-bold text-[var(--accent-foreground)]"
+                >
+                  {copiedKey === 'admin_url' ? <Check size={12} /> : <Copy size={12} />}
+                  {copiedKey === 'admin_url' ? 'Copied' : 'Copy Admin URL'}
+                </button>
+              </div>
+            </div>
+            <p className="break-all font-mono text-[11px] opacity-80">{generatedAdminSandboxUrl}</p>
           </div>
 
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">

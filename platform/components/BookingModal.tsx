@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Check, CheckCircle2, Clock, Copy, CreditCard, ExternalLink, FileCheck2, Link2, ShieldCheck, Star, Upload, Wallet, X } from 'lucide-react'
+import { Check, CheckCircle2, Clock, Copy, CreditCard, ExternalLink, FileCheck2, Gift, Link2, QrCode, ShieldCheck, Upload, Wallet, X } from 'lucide-react'
 import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-fallback'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { t, type Lang } from '@/lib/i18n-ui'
+import { loadSandboxState, type UpsellItem } from '@/lib/sandbox-store'
 
 export interface ChatHistoryEntry {
   role: 'assistant' | 'user'
@@ -42,7 +43,6 @@ export default function BookingModal({
   paymentLinkUrl,
   usdtWallet,
   usdtBep20Wallet,
-  telegramBotUsername,
   onlinePayments = { stripeEnabled: false, ziinaEnabled: false },
   market,
   niche,
@@ -82,7 +82,7 @@ export default function BookingModal({
     paymentLinkUrl ? 'payment_link_hold' : onlineEnabled ? 'deposit_online' : 'payment_link_hold'
   )
 
-  // Step 2: 15-min Hold + Live Crypto (USDT TRC20) / Telegram Stars + Receipt + WhatsApp Export
+  // Step 2: 15-min Hold + Live Crypto (USDT TRC20/BEP20) / Official Bank Link + QR Voucher + KYC + WhatsApp Export
   const [paymentStep, setPaymentStep] = useState<{
     refCode: string
     bookingId?: string
@@ -90,14 +90,22 @@ export default function BookingModal({
     totalFormatted: string
     paymentLinkUrl: string | null
   } | null>(null)
-  const [step2Tab, setStep2Tab] = useState<'crypto' | 'stars' | 'link'>(
+  const [step2Tab, setStep2Tab] = useState<'crypto' | 'link'>(
     paymentLinkUrl ? 'link' : 'crypto'
   )
   const [walletCopied, setWalletCopied] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(15 * 60)
   const [receiptRef, setReceiptRef] = useState('')
   const [receiptFileName, setReceiptFileName] = useState('')
+  const [kycFileName, setKycFileName] = useState('')
   const [submittedConfirmation, setSubmittedConfirmation] = useState(false)
+  const [availableUpsells, setAvailableUpsells] = useState<UpsellItem[]>([])
+  const [pickedUpsellIds, setPickedUpsellIds] = useState<string[]>([])
+
+  useEffect(() => {
+    const sb = loadSandboxState()
+    setAvailableUpsells((sb.upsellsByNiche[niche.id] || []).filter((u) => u.enabled))
+  }, [niche.id])
 
   useEffect(() => {
     if (!paymentStep) return
@@ -147,20 +155,38 @@ export default function BookingModal({
     }
   }, [item, form.duration, niche.durations, market.usdRate])
 
+  const selectedUpsellsSummary = useMemo(() => {
+    const chosen = availableUpsells.filter((u) => pickedUpsellIds.includes(u.id))
+    if (chosen.length === 0) return ''
+    return chosen.map((u) => `${u.name[lang]} (${u.priceLabel})`).join(', ')
+  }, [availableUpsells, pickedUpsellIds, lang])
+
+  const combinedExtraInfo = useMemo(() => {
+    return [
+      form.extraInfo.trim(),
+      selectedUpsellsSummary ? `Add-ons: ${selectedUpsellsSummary}` : '',
+      kycFileName ? `KYC Doc: ${kycFileName}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ')
+  }, [form.extraInfo, selectedUpsellsSummary, kycFileName])
+
   // Build dynamic WhatsApp URL containing ALL client fields + selected color/unit + receipt/ref + AI chat history!
   const finalWhatsappUrl = useMemo(() => {
     if (!paymentStep) return ''
     const waDigits = operatorWhatsApp.replace(/\D/g, '') || market.defaultWhatsApp
     const variantLabel = selectedVariant?.label[lang] || ''
-    const receiptCombined = [receiptRef.trim(), receiptFileName ? `File: ${receiptFileName}` : '']
+    const receiptCombined = [
+      receiptRef.trim(),
+      receiptFileName ? `Receipt: ${receiptFileName}` : '',
+      kycFileName ? `KYC: ${kycFileName}` : '',
+    ]
       .filter(Boolean)
       .join(' | ')
 
     const paymentMethodText =
       step2Tab === 'crypto'
-        ? `USDT (TRC20) · ${calc.usdDeposit} USDT`
-        : step2Tab === 'stars'
-        ? `Telegram Stars · ⭐ ${(calc.usdDeposit * 50).toLocaleString()} Stars`
+        ? `USDT · ${calc.usdDeposit} USDT`
         : `Operator Link (${paymentStep.depositFormatted})`
 
     const lines = [
@@ -173,13 +199,13 @@ export default function BookingModal({
       `${lang === 'ru' ? 'Дата и время' : lang === 'ar' ? 'التاريخ والوقت' : 'Date & Time'}: ${form.date} · ${form.time}`,
       `${lang === 'ru' ? 'Пакет' : lang === 'ar' ? 'الباقة' : 'Package'}: ${calc.dur.label[lang]}`,
       `${lang === 'ru' ? 'Клиент' : lang === 'ar' ? 'العميل' : 'Client'}: ${form.name} (${form.phone})`,
-      form.extraInfo
-        ? `${lang === 'ru' ? 'Детали' : lang === 'ar' ? 'ملاحظات' : 'Details'}: ${form.extraInfo}`
+      combinedExtraInfo
+        ? `${lang === 'ru' ? 'Детали и доп. услуги' : lang === 'ar' ? 'التفاصيل والإضافات' : 'Details & Add-ons'}: ${combinedExtraInfo}`
         : '',
       `${lang === 'ru' ? 'Итого' : lang === 'ar' ? 'الإجمالي' : 'Total'}: ${paymentStep.totalFormatted} | ${lang === 'ru' ? 'Депозит 20%' : lang === 'ar' ? 'العربون 20%' : '20% Deposit'}: ${paymentStep.depositFormatted}`,
       `💳 ${lang === 'ru' ? 'Способ оплаты' : lang === 'ar' ? 'طريقة الدفع' : 'Payment Method'}: ${paymentMethodText}`,
       receiptCombined
-        ? `🧾 ${lang === 'ru' ? 'Чек / Код транзакции' : lang === 'ar' ? 'إيصال / مرجع الدفع' : 'Payment Receipt / Ref'}: ${receiptCombined}`
+        ? `🧾 ${lang === 'ru' ? 'Чек / Документы' : lang === 'ar' ? 'الإيصال / المستندات' : 'Receipt / KYC'}: ${receiptCombined}`
         : `🧾 ${lang === 'ru' ? 'Оплата по ссылке выполнена (прошу проверить SMS банка)' : lang === 'ar' ? 'تم الدفع عبر الرابط (يرجى التحقق من إشعار البنك)' : 'Paid via official link (please verify transfer)'}`,
       aiSummaryText
         ? `\n🤖 ${lang === 'ru' ? 'История чата с AI-консьержем' : lang === 'ar' ? 'ملخص محادثة المساعد الذكي' : 'AI Concierge Chat History'}:\n${aiSummaryText}`
@@ -197,6 +223,8 @@ export default function BookingModal({
     lang,
     receiptRef,
     receiptFileName,
+    kycFileName,
+    combinedExtraInfo,
     brandName,
     item.name,
     form,
@@ -235,7 +263,7 @@ export default function BookingModal({
           durationValue: form.duration,
           customerName: form.name,
           customerPhone: form.phone,
-          extraInfo: form.extraInfo || undefined,
+          extraInfo: combinedExtraInfo || undefined,
         }),
       })
 
@@ -313,8 +341,8 @@ export default function BookingModal({
         totalFormatted: paymentStep.totalFormatted,
         currency: item.currency,
         paymentReference: receiptRef.trim() || undefined,
-        receiptFileName: receiptFileName || undefined,
-        extraInfo: form.extraInfo || undefined,
+        receiptFileName: [receiptFileName, kycFileName ? `KYC:${kycFileName}` : ''].filter(Boolean).join(', ') || undefined,
+        extraInfo: combinedExtraInfo || undefined,
         aiChatSummary: aiSummaryText || undefined,
       }),
     }).catch(() => {})
@@ -365,7 +393,7 @@ export default function BookingModal({
               {/* Countdown & Reference Banner */}
               <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-800">
                     <Clock size={16} />
                     <span>
                       {t(lang, 'holdCountdownLabel')} <bdi dir="ltr">{mm}:{ss}</bdi>
@@ -380,7 +408,7 @@ export default function BookingModal({
                 </p>
               </div>
 
-              {/* 1. Live Deposit Payment — Crypto (USDT TRC20) & Telegram Stars */}
+              {/* 1. Live Deposit Payment — Crypto (USDT TRC20/BEP20) & Official Payment Link */}
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
                 <p className="text-xs font-bold uppercase tracking-wider text-[var(--ring)]">
                   {t(lang, 'stepPayTitle')}
@@ -399,19 +427,6 @@ export default function BookingModal({
                   >
                     <Wallet size={13} />
                     <span>{t(lang, 'payTabCrypto')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep2Tab('stars')}
-                    className={
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ' +
-                      (step2Tab === 'stars'
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]'
-                        : 'border-[var(--border)] bg-[var(--card)] opacity-80')
-                    }
-                  >
-                    <Star size={13} />
-                    <span>{t(lang, 'payTabStars')}</span>
                   </button>
                   {paymentStep.paymentLinkUrl && (
                     <button
@@ -494,36 +509,6 @@ export default function BookingModal({
                   </div>
                 )}
 
-                {step2Tab === 'stars' && (
-                  <div className="mt-3 space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span>{t(lang, 'depositShort')}</span>
-                      <bdi dir="ltr" className="text-sm text-[var(--ring)]">
-                        ⭐ {(calc.usdDeposit * 50).toLocaleString()} Stars (~${calc.usdDeposit.toLocaleString()})
-                      </bdi>
-                    </div>
-                    <p className="text-[11px] opacity-70">{t(lang, 'starsNote')}</p>
-                    <a
-                      href={
-                        telegramBotUsername
-                          ? `https://t.me/${telegramBotUsername.replace(/^@/, '')}?start=stars_${paymentStep.refCode}_${calc.usdDeposit * 50}`
-                          : `https://t.me/share/url?url=${encodeURIComponent(
-                              typeof window !== 'undefined' ? window.location.href : 'https://arabianconcierge.com'
-                            )}&text=${encodeURIComponent(
-                              `⭐ Telegram Stars Deposit Invoice #${paymentStep.refCode} · ${item.name} · ${calc.usdDeposit * 50} Stars (${paymentStep.depositFormatted})`
-                            )}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex w-full items-center justify-center gap-2 rounded-full bg-[#229ED9] px-4 py-3 text-center text-xs font-bold uppercase tracking-wider text-white transition hover:opacity-95"
-                    >
-                      <Star size={14} />
-                      <span>{t(lang, 'starsPayBtn')}</span>
-                      <ExternalLink size={13} />
-                    </a>
-                  </div>
-                )}
-
                 {step2Tab === 'link' && paymentStep.paymentLinkUrl && (
                   <div className="mt-3 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5">
                     <div className="flex items-center justify-between text-sm font-bold">
@@ -592,11 +577,99 @@ export default function BookingModal({
                 </label>
 
                 {aiSummaryText && (
-                  <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-[11px] font-medium text-emerald-700">
                     <CheckCircle2 size={14} className="shrink-0" />
                     <span>{t(lang, 'aiHistoryBadge')}</span>
                   </div>
                 )}
+              </div>
+
+              {/* 3. Golden QR Boarding Pass / Voucher + KYC Passport / Driving License Upload */}
+              <div className="space-y-3 rounded-2xl border-2 border-[var(--ring)]/40 bg-[var(--muted)]/50 p-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-extrabold uppercase tracking-wider text-[var(--ring)]">
+                    <QrCode size={16} />
+                    <span>
+                      {lang === 'ru'
+                        ? 'Золотой QR-Ваучер и Документы'
+                        : lang === 'ar'
+                        ? 'قسيمة QR الذهبية والمستندات'
+                        : 'Golden QR Voucher & KYC Upload'}
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-[#17140f] px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                    <bdi dir="ltr">#{paymentStep.refCode}</bdi>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3.5 rounded-xl border border-[var(--border)] bg-[var(--card-solid)] p-3">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border-2 border-[#d4a44c] bg-[#17140f] p-1.5">
+                    <svg viewBox="0 0 70 70" className="h-full w-full fill-amber-300">
+                      <rect x="4" y="4" width="18" height="18" rx="2" />
+                      <rect x="8" y="8" width="10" height="10" className="fill-[#17140f]" />
+                      <rect x="10" y="10" width="6" height="6" />
+                      <rect x="48" y="4" width="18" height="18" rx="2" />
+                      <rect x="52" y="8" width="10" height="10" className="fill-[#17140f]" />
+                      <rect x="54" y="10" width="6" height="6" />
+                      <rect x="4" y="48" width="18" height="18" rx="2" />
+                      <rect x="8" y="52" width="10" height="10" className="fill-[#17140f]" />
+                      <rect x="10" y="54" width="6" height="6" />
+                      <rect x="28" y="8" width="6" height="6" />
+                      <rect x="38" y="14" width="6" height="6" />
+                      <rect x="26" y="26" width="18" height="18" rx="2" />
+                      <rect x="30" y="30" width="10" height="10" className="fill-[#17140f]" />
+                      <rect x="33" y="33" width="4" height="4" />
+                      <rect x="8" y="28" width="10" height="6" />
+                      <rect x="50" y="30" width="12" height="6" />
+                      <rect x="30" y="50" width="8" height="12" />
+                      <rect x="46" y="48" width="16" height="16" rx="2" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="truncate font-serif-display text-base font-bold">{item.name}</p>
+                    <p className="text-[11px] opacity-75">
+                      <bdi dir="ltr">{form.date}</bdi> · <bdi dir="ltr">{form.time}</bdi> · {market.city[lang]} (
+                      <bdi dir="ltr">{market.airport}</bdi>)
+                    </p>
+                    <p className="text-[11px] font-bold text-emerald-700">
+                      {lang === 'ru'
+                        ? 'Депозит 20%: '
+                        : lang === 'ar'
+                        ? 'العربون 20%: '
+                        : '20% Deposit: '}
+                      <bdi dir="ltr">{paymentStep.depositFormatted}</bdi>
+                    </p>
+                  </div>
+                </div>
+
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--ring)]/60 bg-[var(--card-solid)] px-3 py-2.5 text-center font-semibold transition hover:border-[var(--ring)]">
+                  {kycFileName ? (
+                    <>
+                      <FileCheck2 size={15} className="text-emerald-600" />
+                      <span className="truncate text-emerald-700">{kycFileName}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload size={14} className="text-[var(--ring)]" />
+                      <span>
+                        {lang === 'ru'
+                          ? '📸 Загрузить паспорт / водительские права (KYC)'
+                          : lang === 'ar'
+                          ? '📸 رفع جواز السفر / رخصة القيادة (اختياري)'
+                          : '📸 Upload Passport / Driving License (Fast-Track KYC)'}
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0]
+                      if (f) setKycFileName(f.name)
+                    }}
+                  />
+                </label>
               </div>
             </div>
 
@@ -751,6 +824,49 @@ export default function BookingModal({
                     className="w-full"
                   />
                 </label>
+
+                {availableUpsells.length > 0 && (
+                  <div className="col-span-2 space-y-1.5 pt-1">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-75">
+                      <Gift size={13} className="text-[var(--ring)]" />
+                      <span>
+                        {lang === 'ru'
+                          ? 'Дополнительные VIP услуги'
+                          : lang === 'ar'
+                          ? 'خدمات VIP إضافية متاحة'
+                          : 'Optional VIP Add-Ons'}
+                      </span>
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableUpsells.map((u) => {
+                        const checked = pickedUpsellIds.includes(u.id)
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() =>
+                              setPickedUpsellIds((prev) =>
+                                prev.includes(u.id) ? prev.filter((x) => x !== u.id) : [...prev, u.id]
+                              )
+                            }
+                            className={
+                              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ' +
+                              (checked
+                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--ring)]')
+                            }
+                          >
+                            <span>{checked ? '✓' : '+'}</span>
+                            <span>{u.name[lang]}</span>
+                            <span className="text-[10px] opacity-80">
+                              (<bdi dir="ltr">{u.priceLabel}</bdi>)
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="mt-4 space-y-1.5 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-3.5 text-sm">
