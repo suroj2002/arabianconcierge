@@ -458,6 +458,35 @@ export default function AdminDashboardPage() {
 
   // Booking actions
   async function handleBookingAction(bookingId: string, action: 'confirm' | 'cancel' | 'refund') {
+    if (action === 'refund' && !isPublicVisitorSandbox) {
+      if (!window.confirm(ta(lang, 'refundConfirm'))) return
+      const refundRes = await fetch(`/api/admin/bookings/${bookingId}/refund`, { method: 'POST' })
+      const refundJson = await refundRes.json().catch(() => null)
+      if (refundRes.ok) {
+        if (sandboxMode) {
+          const nextBookings = bookings.map((b) =>
+            b.id === bookingId ? { ...b, payment_status: 'refunded' } : b
+          )
+          setBookings(nextBookings)
+          try {
+            localStorage.setItem(
+              SANDBOX_STORAGE_KEY,
+              JSON.stringify({ operator, fleet, bookings: nextBookings })
+            )
+          } catch {}
+        } else {
+          loadAll()
+        }
+        const modeLabel =
+          refundJson?.data?.refundMode === 'stripe'
+            ? `Stripe refund (${refundJson.data.refundId})`
+            : ta(lang, 'savedOk')
+        flashNotice(modeLabel)
+      } else {
+        flashNotice(refundJson?.error || 'Refund failed')
+      }
+      return
+    }
     if (sandboxMode) {
       const nextBookings = bookings.map((b) =>
         b.id === bookingId
@@ -471,18 +500,6 @@ export default function AdminDashboardPage() {
       setBookings(nextBookings)
       persistSandbox(operator, fleet, nextBookings)
       flashNotice(ta(lang, 'savedOk'))
-      return
-    }
-    if (action === 'refund') {
-      if (!window.confirm(ta(lang, 'refundConfirm'))) return
-      const refundRes = await fetch(`/api/admin/bookings/${bookingId}/refund`, { method: 'POST' })
-      const refundJson = await refundRes.json().catch(() => null)
-      if (refundRes.ok) {
-        flashNotice(ta(lang, 'savedOk'))
-        loadAll()
-      } else {
-        flashNotice(refundJson?.error || 'Refund failed')
-      }
       return
     }
     const res = await fetch(`/api/admin/bookings/${bookingId}`, {

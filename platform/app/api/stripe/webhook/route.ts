@@ -8,7 +8,11 @@ import { headers } from 'next/headers'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { verifyWebhookSignature } from '@/lib/stripe/server'
 import { sendTelegramNotification } from '@/lib/telegram/server'
-import { updateBookingInAdminBlob } from '@/lib/admin-state-store'
+import { getRuntimeSettings } from '@/lib/runtime-settings'
+import {
+  confirmBlobStripePayment,
+  releaseUnpaidBlobHold,
+} from '@/lib/admin-state-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,17 +40,89 @@ export async function POST(request: NextRequest) {
     ) {
       const s = event.data.object as Stripe.Checkout.Session
       if (s.metadata?.booking_id && s.payment_status === 'paid') {
-        await updateBookingInAdminBlob(s.metadata.booking_id, { payment_status: 'deposit_paid' })
+        const piId =
+          typeof s.payment_intent === 'string'
+            ? s.payment_intent
+            : s.payment_intent?.id || null
+        const confirmed = await confirmBlobStripePayment({
+          bookingId: s.metadata.booking_id,
+          sessionId: s.id,
+          paymentIntentId: piId,
+          paidAmountCents: s.amount_total,
+          paidCurrency: s.currency,
+        })
+        if (confirmed.ok && !confirmed.alreadyPaid && confirmed.booking) {
+          const runtimeCfg = await getRuntimeSettings()
+          const b = confirmed.booking
+          await sendTelegramNotification({
+            type: 'booking_confirmed',
+            operatorId: 'live-pitch',
+            operatorBrand: b.operator_brand || runtimeCfg.brand_name || 'Arabian Concierge',
+            operatorWhatsApp: b.operator_whatsapp || runtimeCfg.whatsapp || '',
+            operatorTelegramChatId: runtimeCfg.telegram_chat_id || null,
+            booking: {
+              id: b.id,
+              itemName: b.items?.name || b.item_id,
+              variantLabel: b.variant_label || null,
+              customerName: b.customer_name,
+              customerPhone: b.customer_phone,
+              startDate: b.start_date,
+              startTime: b.start_time,
+              totalCents: b.total_cents,
+              depositCents: b.deposit_cents,
+              currency: b.currency,
+              paymentType: 'deposit',
+              extraInfo: b.extra_info || null,
+              paymentReference: piId ? `Stripe ${piId}` : `Stripe ${s.id}`,
+            },
+          })
+        }
       }
     } else if (event.type === 'payment_intent.succeeded') {
       const pi = event.data.object as Stripe.PaymentIntent
       if (pi.metadata?.booking_id) {
-        await updateBookingInAdminBlob(pi.metadata.booking_id, { payment_status: 'deposit_paid' })
+        const confirmed = await confirmBlobStripePayment({
+          bookingId: pi.metadata.booking_id,
+          paymentIntentId: pi.id,
+          paidAmountCents: pi.amount_received ?? pi.amount,
+          paidCurrency: pi.currency,
+        })
+        if (confirmed.ok && !confirmed.alreadyPaid && confirmed.booking) {
+          const runtimeCfg = await getRuntimeSettings()
+          const b = confirmed.booking
+          await sendTelegramNotification({
+            type: 'booking_confirmed',
+            operatorId: 'live-pitch',
+            operatorBrand: b.operator_brand || runtimeCfg.brand_name || 'Arabian Concierge',
+            operatorWhatsApp: b.operator_whatsapp || runtimeCfg.whatsapp || '',
+            operatorTelegramChatId: runtimeCfg.telegram_chat_id || null,
+            booking: {
+              id: b.id,
+              itemName: b.items?.name || b.item_id,
+              variantLabel: b.variant_label || null,
+              customerName: b.customer_name,
+              customerPhone: b.customer_phone,
+              startDate: b.start_date,
+              startTime: b.start_time,
+              totalCents: b.total_cents,
+              depositCents: b.deposit_cents,
+              currency: b.currency,
+              paymentType: 'deposit',
+              extraInfo: b.extra_info || null,
+              paymentReference: `Stripe ${pi.id}`,
+            },
+          })
+        }
+      }
+    } else if (event.type === 'checkout.session.expired') {
+      const s = event.data.object as Stripe.Checkout.Session
+      if (s.metadata?.booking_id) {
+        await releaseUnpaidBlobHold(s.metadata.booking_id)
       }
     } else if (event.type === 'payment_intent.payment_failed') {
       const pi = event.data.object as Stripe.PaymentIntent
       if (pi.metadata?.booking_id) {
-        await updateBookingInAdminBlob(pi.metadata.booking_id, { payment_status: 'cancelled' })
+        await releaseUnpaidBlobHold(pi.metadata.booking_id)
       }
     }
     return NextResponse.json({ received: true })

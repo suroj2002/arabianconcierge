@@ -15,7 +15,11 @@ import {
 } from '@/lib/stripe/server'
 import { sendTelegramNotification } from '@/lib/telegram/server'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
-import { appendBookingToAdminBlob } from '@/lib/admin-state-store'
+import {
+  appendBookingToAdminBlob,
+  findConflictingBlobBooking,
+  updateBookingInAdminBlob,
+} from '@/lib/admin-state-store'
 import { signBookingVerificationToken } from '@/lib/utils/verify-token'
 import { calculatePrice } from '@/lib/utils/price'
 import { bookingFormSchema } from '@/lib/utils/validation'
@@ -573,6 +577,36 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     }
   }
 
+  // Enforce server-side double-payment & concurrent-checkout protection on (itemId + variantId + startDate)
+  const slotConflict = await findConflictingBlobBooking({
+    itemId: item.id,
+    variantId: input.variantId || null,
+    startDate: input.startDate,
+  })
+  if (slotConflict) {
+    const conflictError =
+      lang === 'ru'
+        ? slotConflict.reason === 'paid'
+          ? 'Этот слот и цвет уже оплачены и забронированы на выбранную дату. Пожалуйста, выберите другой доступный цвет или дату.'
+          : 'Этот слот сейчас оформляется другим клиентом (бронь 15 минут). Пожалуйста, выберите другой цвет или дату.'
+        : lang === 'ar'
+        ? slotConflict.reason === 'paid'
+          ? 'هذا الموعد واللون محجوزان ومدفوعان بالفعل للتاريخ المحدد. يرجى اختيار لون آخر متاح أو تاريخ آخر.'
+          : 'هذا الموعد قيد الدفع حالياً من عميل آخر (حجز مؤقت 15 دقيقة). يرجى اختيار لون أو تاريخ آخر.'
+        : slotConflict.reason === 'paid'
+        ? 'This slot and edition are already paid and locked for the selected date. Please pick another open color/edition or date.'
+        : 'This slot is currently in active checkout by another guest (15-min hold). Please pick another open color/edition or date.'
+
+    return {
+      status: 409,
+      payload: {
+        success: false,
+        error: conflictError,
+        code: 'NOT_AVAILABLE',
+      },
+    }
+  }
+
   const durationOption = niche.durations.find((d) => d.value === input.durationValue) || niche.durations[0]
   const priceCalc = calculatePrice({
     basePriceCents: item.basePriceCents,
@@ -618,6 +652,10 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
   await appendBookingToAdminBlob({
     id: bookingId,
     item_id: item.id,
+    variant_id: input.variantId || null,
+    variant_label: input.variantLabel || null,
+    operator_brand: brandName,
+    operator_whatsapp: waDigits,
     customer_name: input.customerName,
     customer_phone: input.customerPhone,
     start_date: input.startDate,
@@ -654,6 +692,12 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
           customerEmail: input.customerEmail || undefined,
         })
 
+        await updateBookingInAdminBlob(bookingId, {
+          stripe_session_id: session.id,
+          stripe_payment_intent_id:
+            typeof session.payment_intent === 'string' ? session.payment_intent : null,
+        })
+
         return {
           status: 200,
           payload: {
@@ -681,6 +725,10 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
           currency: market.currency,
           successUrl: ziinaSuccessUrl,
           cancelUrl,
+        })
+
+        await updateBookingInAdminBlob(bookingId, {
+          stripe_session_id: ziinaIntent.id,
         })
 
         return {

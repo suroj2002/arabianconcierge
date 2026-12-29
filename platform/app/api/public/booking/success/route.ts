@@ -4,7 +4,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { stripe, isStripeConfigured } from '@/lib/stripe/server'
-import { getAdminStateBlob, updateBookingInAdminBlob } from '@/lib/admin-state-store'
+import { sendTelegramNotification } from '@/lib/telegram/server'
+import { getRuntimeSettings } from '@/lib/runtime-settings'
+import {
+  confirmBlobStripePayment,
+  getAdminStateBlob,
+} from '@/lib/admin-state-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,6 +26,7 @@ export async function GET(request: NextRequest) {
     let stripePaid = false
     let stripeAmount: number | null = null
     let stripeCurrency: string | null = null
+    let stripePaymentIntentId: string | null = null
 
     if (sessionId && isStripeConfigured()) {
       const session = await stripe.checkout.sessions.retrieve(sessionId)
@@ -28,6 +34,10 @@ export async function GET(request: NextRequest) {
         stripePaid = true
         stripeAmount = session.amount_total
         stripeCurrency = session.currency
+        stripePaymentIntentId =
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : session.payment_intent?.id || null
       }
     }
 
@@ -80,15 +90,54 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Blob mode: confirm only when Stripe says paid AND amount/currency match (idempotent, notifies once)
+    let amountMismatch = false
     if (stripePaid) {
-      await updateBookingInAdminBlob(bookingId, { payment_status: 'deposit_paid' })
+      const confirmed = await confirmBlobStripePayment({
+        bookingId,
+        sessionId,
+        paymentIntentId: stripePaymentIntentId,
+        paidAmountCents: stripeAmount,
+        paidCurrency: stripeCurrency,
+      })
+      if (!confirmed.ok && (confirmed.reason === 'amount_mismatch' || confirmed.reason === 'currency_mismatch')) {
+        amountMismatch = true
+      }
+      if (confirmed.ok && !confirmed.alreadyPaid && confirmed.booking) {
+        const runtimeCfg = await getRuntimeSettings()
+        const b = confirmed.booking
+        await sendTelegramNotification({
+          type: 'booking_confirmed',
+          operatorId: 'live-pitch',
+          operatorBrand: b.operator_brand || runtimeCfg.brand_name || 'Arabian Concierge',
+          operatorWhatsApp: b.operator_whatsapp || runtimeCfg.whatsapp || '',
+          operatorTelegramChatId: runtimeCfg.telegram_chat_id || null,
+          booking: {
+            id: b.id,
+            itemName: b.items?.name || b.item_id,
+            variantLabel: b.variant_label || null,
+            customerName: b.customer_name,
+            customerPhone: b.customer_phone,
+            startDate: b.start_date,
+            startTime: b.start_time,
+            totalCents: b.total_cents,
+            depositCents: b.deposit_cents,
+            currency: b.currency,
+            paymentType: 'deposit',
+            extraInfo: b.extra_info || null,
+            paymentReference: `Stripe ${stripePaymentIntentId || sessionId}`,
+          },
+        })
+      }
     }
 
     const blobState = await getAdminStateBlob()
     const blobBooking = blobState?.bookings?.find(
       (b) => b.id === bookingId || b.id.slice(0, 8).toUpperCase() === bookingId.slice(0, 8).toUpperCase()
     )
-    const resolvedStatus = stripePaid
+    const resolvedStatus = amountMismatch
+      ? 'awaiting_verification'
+      : stripePaid
       ? 'paid'
       : blobBooking?.payment_status || 'awaiting_verification'
 

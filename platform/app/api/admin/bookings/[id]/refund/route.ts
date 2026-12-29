@@ -6,13 +6,100 @@
 //    (operator returns money via Ziina dashboard / bank transfer).
 // ============================================================
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { isStripeConfigured, refundStripePayment } from '@/lib/stripe/server'
+import { createClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
+import { isAdminAuthenticated } from '@/lib/admin-auth'
+import { getAdminStateBlob, updateBookingInAdminBlob } from '@/lib/admin-state-store'
+import { isStripeConfigured, refundStripePayment, stripe } from '@/lib/stripe/server'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const { id } = params
+
+    // Blob-backed Master Admin Mode (active when Supabase is not configured)
+    if (!isServiceSupabaseConfigured()) {
+      const authed = await isAdminAuthenticated()
+      if (!authed) {
+        return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+      }
+      const state = await getAdminStateBlob()
+      const needle = id.trim().toUpperCase()
+      const booking = state?.bookings?.find(
+        (b) => b.id.toUpperCase() === needle || b.id.slice(0, 8).toUpperCase() === needle
+      )
+      if (!booking) {
+        return NextResponse.json({ success: false, error: 'Booking not found' }, { status: 404 })
+      }
+      if (!['deposit_paid', 'full_paid'].includes(booking.payment_status)) {
+        return NextResponse.json(
+          { success: false, error: 'Only paid bookings can be refunded' },
+          { status: 400 }
+        )
+      }
+
+      let paymentIntentId = booking.stripe_payment_intent_id || ''
+      if (
+        !paymentIntentId &&
+        booking.stripe_session_id?.startsWith('cs_') &&
+        isStripeConfigured()
+      ) {
+        try {
+          const s = await stripe.checkout.sessions.retrieve(booking.stripe_session_id)
+          paymentIntentId =
+            typeof s.payment_intent === 'string'
+              ? s.payment_intent
+              : s.payment_intent?.id || ''
+        } catch (err) {
+          console.error('Could not retrieve Stripe session for refund:', err)
+        }
+      }
+
+      let refundId: string | null = null
+      let refundMode: 'stripe' | 'manual' = 'manual'
+
+      if (paymentIntentId.startsWith('pi_')) {
+        if (!isStripeConfigured()) {
+          return NextResponse.json(
+            {
+              success: false,
+              error:
+                'Stripe is not configured on this deployment — refund from Stripe dashboard first.',
+            },
+            { status: 503 }
+          )
+        }
+        const amountCents =
+          booking.payment_status === 'full_paid' ? booking.total_cents : booking.deposit_cents
+        try {
+          const refund = await refundStripePayment({
+            bookingId: booking.id,
+            paymentIntentId,
+            amountCents,
+          })
+          refundId = refund.id
+          refundMode = 'stripe'
+        } catch (err) {
+          console.error('Stripe refund failed (Blob mode):', err)
+          return NextResponse.json(
+            {
+              success: false,
+              error:
+                'Stripe refund failed — booking was NOT changed. Check the Stripe dashboard.',
+            },
+            { status: 502 }
+          )
+        }
+      }
+
+      await updateBookingInAdminBlob(booking.id, {
+        payment_status: 'refunded',
+        stripe_payment_intent_id: paymentIntentId || booking.stripe_payment_intent_id || null,
+      })
+
+      return NextResponse.json({ success: true, data: { refundMode, refundId } })
+    }
+
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
@@ -20,7 +107,6 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const { data: operator } = await supabase.from('operators').select('id').eq('id', user.id).single()
     if (!operator) return NextResponse.json({ success: false, error: 'Not an operator' }, { status: 403 })
 
-    const { id } = params
     const { data: booking } = await supabase
       .from('bookings')
       .select('id, payment_status, payment_method, stripe_payment_intent_id, deposit_cents, total_cents')

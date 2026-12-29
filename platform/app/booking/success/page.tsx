@@ -22,10 +22,14 @@ export default function BookingSuccessPage({
         ) : (
           <>
             <div className="text-5xl" aria-hidden>
-              ✅
+              ⏳
             </div>
-            <h1 className="font-serif-display mt-4 text-4xl font-semibold">{t(lang, 'successTitle')}</h1>
-            <p className="mt-3 text-sm leading-relaxed opacity-75">{t(lang, 'successDesc')}</p>
+            <h1 className="font-serif-display mt-4 text-4xl font-semibold">
+              {t(lang, 'successPendingTitle')}
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed opacity-75">
+              {t(lang, 'successPendingDesc')}
+            </p>
           </>
         )}
         {refCode && (

@@ -45,9 +45,28 @@ export async function POST(request: NextRequest) {
     }
 
     const existing = await readBlobJson<SyncedAdminState>(STATE_BLOB_PATH)
+    const existingBookingsById = new Map<string, Record<string, unknown>>()
+    if (Array.isArray(existing?.bookings)) {
+      for (const row of existing!.bookings) {
+        if (row && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string') {
+          existingBookingsById.set((row as { id: string }).id, row as Record<string, unknown>)
+        }
+      }
+    }
+
+    const mergedBookings = bookings
+      ? bookings.map((b) => {
+          if (!b || typeof b !== 'object') return b
+          const incoming = b as Record<string, unknown>
+          const prev =
+            typeof incoming.id === 'string' ? existingBookingsById.get(incoming.id) : undefined
+          return prev ? { ...prev, ...incoming } : incoming
+        })
+      : existing?.bookings ?? []
+
     const nextState: SyncedAdminState = {
       fleet: fleet ?? existing?.fleet ?? [],
-      bookings: bookings ?? existing?.bookings ?? [],
+      bookings: mergedBookings,
       updated_at: new Date().toISOString(),
     }
 

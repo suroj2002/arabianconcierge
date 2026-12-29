@@ -1,15 +1,24 @@
 import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { t, type Lang } from '@/lib/i18n-ui'
+import { isServiceSupabaseConfigured } from '@/lib/supabase/server'
+import { releaseUnpaidBlobHold } from '@/lib/admin-state-store'
 
-export default function BookingCancelPage({
+export const dynamic = 'force-dynamic'
+
+export default async function BookingCancelPage({
   searchParams,
 }: {
-  searchParams?: { lang?: string }
+  searchParams?: { lang?: string; booking_id?: string }
 }) {
   const cookieLang = cookies().get('lang')?.value
   const raw = searchParams?.lang || cookieLang
   const lang: Lang = raw === 'ru' || raw === 'ar' ? raw : 'en'
+
+  // Immediately release an unpaid hold if the guest cancelled Stripe/Ziina checkout
+  if (searchParams?.booking_id && !isServiceSupabaseConfigured()) {
+    await releaseUnpaidBlobHold(searchParams.booking_id)
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 text-center">
