@@ -748,38 +748,8 @@ export default function VoiceConciergeModal({
           </button>
         </div>
 
-        {/* 2-Mode Switcher */}
-        <div className="grid grid-cols-2 gap-1.5 border-b border-[var(--border)] px-5 py-3 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setActiveTab('live')}
-            className={
-              'inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 transition ' +
-              (activeTab === 'live'
-                ? 'btn-gold-luxury text-white'
-                : 'border border-[var(--border)] bg-[var(--muted)] text-[var(--foreground)] hover:border-[var(--ring)]')
-            }
-          >
-            <Mic size={14} />
-            <span>{t(lang, 'voiceTabLive')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('callback')}
-            className={
-              'inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 transition ' +
-              (activeTab === 'callback'
-                ? 'btn-gold-luxury text-white'
-                : 'border border-[var(--border)] bg-[var(--muted)] text-[var(--foreground)] hover:border-[var(--ring)]')
-            }
-          >
-            <PhoneCall size={14} />
-            <span>{t(lang, 'voiceTabCallback')}</span>
-          </button>
-        </div>
-
-        {/* TAB 1: LIVE BROWSER VOICE AI */}
-        {activeTab === 'live' ? (
+        {/* Live Browser Voice AI (Call Me tab hidden until phone line is connected) */}
+        {true ? (
           <div className="space-y-4 overflow-y-auto p-5">
             {/* Glowing Liquid-Gold Voice Orb */}
             <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--muted)]/40 px-4 py-6 text-center">
