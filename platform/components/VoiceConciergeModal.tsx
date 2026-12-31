@@ -9,6 +9,29 @@ import { t, type Lang } from '@/lib/i18n-ui'
 import { loadSandboxState, saveSandboxState, type VoiceTierId } from '@/lib/sandbox-store'
 import { getActiveTrialContext, trackTrialStep } from '@/lib/trial-client'
 
+const VOICE_SUB_BY_NICHE: Record<NicheId, Record<Lang, string>> = {
+  yacht: {
+    en: 'Ask about marina departure, captain & crew, hourly packages, or 20% deposit lock.',
+    ru: 'Спросите про выход из марины, капитана и экипаж, почасовые пакеты или депозит 20%.',
+    ar: 'اسأل عن الإبحار من المرسى، القبطان والطاقم، الباقات بالساعة أو تثبيت الموعد بعربون \u206620%\u2069.',
+  },
+  chauffeur: {
+    en: 'Ask about airport pickup, VIP transfers, hourly/point-to-point packages, or 20% deposit lock.',
+    ru: 'Спросите про встречу в аэропорту, VIP-трансферы, пакеты по городу или депозит 20%.',
+    ar: 'اسأل عن استقبال المطار، التوصيل VIP، الباقات بالساعة أو تثبيت الموعد بعربون \u206620%\u2069.',
+  },
+  rental: {
+    en: 'Ask about live supercar availability, daily rates, hotel/airport delivery, or 20% deposit lock.',
+    ru: 'Спросите про наличие суперкаров, суточные тарифы, подачу к отелю/в аэропорт или депозит 20%.',
+    ar: 'اسأل عن توفر السيارات الخارقة، الأسعار اليومية، التوصيل للفندق/المطار أو عربون \u206620%\u2069.',
+  },
+  stays: {
+    en: 'Ask about beachfront villas & penthouses, nightly rates, check-in & concierge, or 20% deposit lock.',
+    ru: 'Спросите про виллы у моря и пентхаусы, тарифы за ночь, заезд/консьержа или депозит 20%.',
+    ar: 'اسأل عن الفلل الشاطئية والبنتهاوس، السعر لليلة، تسجيل الدخول والكونسيرج أو عربون \u206620%\u2069.',
+  },
+}
+
 function formatSpokenModelName(raw: string, lang: Lang): string {
   let out = raw
     .replace(/S[\s-]?680(\s*Class)?/gi, lang === 'ru' ? 'Майбах Эс 680' : lang === 'ar' ? 'مايباخ إس 680' : 'Maybach S 680')
@@ -519,6 +542,10 @@ export default function VoiceConciergeModal({
                 `Do NOT switch languages on short filler words like "alo", "ok", "yes", or numbers. NEVER use any language outside English, Russian, and Arabic.\n\n` +
                 `FULL VERIFIED FLEET & LIVE AVAILABILITY:\n${fullCatalogSummary}\n\n` +
                 `PACKAGES & DISCOUNTS:\n${packagesSummary}\n\n` +
+                `MANDATORY VAT & PRICING RULE:\n` +
+                `- ${market === 'doha' ? 'Doha is 0% tax-free (VAT = 0%).' : market === 'riyadh' || market === 'jeddah' ? 'KSA VAT is 15% added on top of the package subtotal.' : 'Local VAT is 5% added on top of the package subtotal.'}\n` +
+                `- ALWAYS clearly distinguish the pre-VAT subtotal and the final VAT-inclusive total (for example: "6,336 AED plus 5% VAT equals 6,653 AED total").\n` +
+                `- NEVER call a pre-VAT discounted figure "the total". Always compute and state the exact VAT-inclusive total before quoting the 20% deposit.\n\n` +
                 `APPROVED ADD-ONS (offer ONLY these, NEVER mention disabled services): ${enabledUpsells || 'none'}.\n` +
                 `STRICT POLICIES: ${strictRules || '20% refundable deposit locks any open slot; free cancellation 24h prior.'}\n` +
                 `Keep every spoken turn short (1–2 sentences) and never invent unlisted prices or services.`,
@@ -709,7 +736,7 @@ export default function VoiceConciergeModal({
             <h3 className="font-serif-display mt-0.5 text-2xl font-semibold leading-tight">
               {t(lang, 'voiceModalTitle')}
             </h3>
-            <p className="mt-0.5 text-xs opacity-75">{t(lang, 'voiceModalSub')}</p>
+            <p className="mt-0.5 text-xs opacity-75">{VOICE_SUB_BY_NICHE[niche][lang]}</p>
           </div>
           <button
             type="button"
@@ -729,8 +756,8 @@ export default function VoiceConciergeModal({
             className={
               'inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 transition ' +
               (activeTab === 'live'
-                ? 'btn-gold-luxury'
-                : 'border border-[var(--border)] bg-[var(--muted)]/50 opacity-80 hover:opacity-100')
+                ? 'btn-gold-luxury text-white'
+                : 'border border-[var(--border)] bg-[var(--muted)] text-[var(--foreground)] hover:border-[var(--ring)]')
             }
           >
             <Mic size={14} />
@@ -742,8 +769,8 @@ export default function VoiceConciergeModal({
             className={
               'inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 transition ' +
               (activeTab === 'callback'
-                ? 'btn-gold-luxury'
-                : 'border border-[var(--border)] bg-[var(--muted)]/50 opacity-80 hover:opacity-100')
+                ? 'btn-gold-luxury text-white'
+                : 'border border-[var(--border)] bg-[var(--muted)] text-[var(--foreground)] hover:border-[var(--ring)]')
             }
           >
             <PhoneCall size={14} />
@@ -798,7 +825,7 @@ export default function VoiceConciergeModal({
                   ? '•••'
                   : t(lang, 'voiceTapToSpeak')}
               </p>
-              <p className="mt-1 max-w-sm text-[11px] opacity-70">{t(lang, 'voiceIdleHint')}</p>
+              <p className="mt-1 max-w-sm text-[11px] opacity-75">{VOICE_SUB_BY_NICHE[niche][lang]}</p>
               <p className="mt-1.5 max-w-sm text-[10px] opacity-55">
                 {lang === 'ru'
                   ? 'Нажимая на микрофон, вы соглашаетесь на работу с AI-ассистентом и запись разговора для контроля качества бронирования.'

@@ -256,6 +256,13 @@ body {
     box-shadow: 0 16px 38px rgba(15, 13, 10, 0.26);
   }
 
+  [data-theme='dark'] .hero-float-card {
+    background: rgba(14, 16, 22, 0.92);
+    color: #f6f1e7;
+    border: 1px solid rgba(222, 192, 132, 0.28);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+  }
+
   .foil-shimmer-text {
     background: linear-gradient(
       110deg,

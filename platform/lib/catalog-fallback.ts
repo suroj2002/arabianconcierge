@@ -681,11 +681,11 @@ const ITEM_VARIANTS_MAP: Record<string, ItemVariant[]> = {
     { id: 'black-sapphire', colorHex: '#18181b', status: 'available', label: { en: 'Black Sapphire', ru: 'Чёрный сапфир', ar: 'أسود سافير' } },
     { id: 'oxide-grey', colorHex: '#71717a', status: 'available', label: { en: 'Oxide Grey', ru: 'Серый оксид', ar: 'رمادي معدني' } },
   ],
-  // Supercars (Multi-color Fleet — Black Booked, Red/Yellow Available!)
+  // Supercars (Multi-color Fleet — default matches yellow/gold Huracán EVO photo!)
   'rent-huracan-evo': [
-    { id: 'nero-black', colorHex: '#111111', status: 'booked', label: { en: 'Nero Black', ru: 'Чёрный', ar: 'أسود' } },
+    { id: 'giallo-yellow', colorHex: '#eab308', status: 'available', label: { en: 'Giallo Inti (Solar Gold)', ru: 'Жёлтый Giallo Inti', ar: 'أصفر ذهبي Giallo Inti' } },
     { id: 'rosso-red', colorHex: '#dc2626', status: 'available', label: { en: 'Rosso Red', ru: 'Красный', ar: 'أحمر' } },
-    { id: 'giallo-yellow', colorHex: '#eab308', status: 'available', label: { en: 'Giallo Yellow', ru: 'Жёлтый', ar: 'أصفر' } },
+    { id: 'nero-black', colorHex: '#111111', status: 'booked', label: { en: 'Nero Black', ru: 'Чёрный', ar: 'أسود' } },
   ],
   'rent-ferrari-f8': [
     { id: 'rosso-corsa', colorHex: '#b91c1c', status: 'available', label: { en: 'Rosso Corsa Red', ru: 'Красный Rosso', ar: 'أحمر فيراري' } },

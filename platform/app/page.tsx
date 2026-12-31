@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { createServiceClient, isServiceSupabaseConfigured } from '@/lib/supabase/server'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
 import { getAdminStateBlob } from '@/lib/admin-state-store'
-import { getFallbackCatalog, type CatalogItemView } from '@/lib/catalog-fallback'
+import { getFallbackCatalog, MARKETS_CONFIG, convertUsdToMarketMinorUnits, type CatalogItemView } from '@/lib/catalog-fallback'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getPublicPaymentConfig } from '@/lib/stripe/server'
 import { getInstanceBillingState, parseEnabledModules } from '@/lib/instance-config'
@@ -175,10 +175,17 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
     }
   }
 
+  const fallbackMarketCheck = resolvedMarketId || runtimeCfg.market || 'dubai'
+  // Riyadh is landlocked — fall back away from /yacht?market=riyadh to chauffeur
+  if (fallbackMarketCheck === 'riyadh' && resolvedNicheId === 'yacht') {
+    resolvedNicheId = 'chauffeur'
+  }
+
   const fallback = getFallbackCatalog(resolvedNicheId, resolvedMarketId)
   let blobCatalogItems: CatalogItemView[] | null = null
 
   // Sync Master /admin Fleet edits (prices, locks, new models) onto the operator's active niche storefront!
+  // Always convert currency & price cleanly into the active market's currency (AED / SAR / QAR / OMR).
   if (!dbCatalogItems && !urlBrand && (!resolvedNicheId || resolvedNicheId === (runtimeCfg.niche || 'yacht'))) {
     const adminBlob = await getAdminStateBlob()
     if (adminBlob && Array.isArray(adminBlob.fleet) && adminBlob.fleet.length > 0) {
@@ -186,8 +193,27 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
         .filter((f) => f.status !== 'inactive')
         .map((row, idx) => {
           const matchedSeed = fallback.items.find((it) => it.id === row.id)
-          const divisor = getCurrencyDivisor(row.currency || fallback.market.currency)
-          const major = row.base_price_cents / divisor
+          const srcCurrency = row.currency || 'AED'
+          const srcDivisor = getCurrencyDivisor(srcCurrency)
+          const srcMajor = row.base_price_cents / srcDivisor
+          const srcRate =
+            srcCurrency === 'SAR'
+              ? MARKETS_CONFIG.riyadh.usdRate
+              : srcCurrency === 'QAR'
+              ? MARKETS_CONFIG.doha.usdRate
+              : srcCurrency === 'OMR'
+              ? MARKETS_CONFIG.muscat.usdRate
+              : MARKETS_CONFIG.dubai.usdRate
+          const derivedUsd = matchedSeed ? matchedSeed.baseUsd : Math.round(srcMajor / srcRate)
+          const targetPriceCents =
+            srcCurrency === fallback.market.currency
+              ? row.base_price_cents
+              : convertUsdToMarketMinorUnits(derivedUsd, fallback.market.id)
+          const targetDivisor = getCurrencyDivisor(fallback.market.currency)
+          const baseUsd =
+            srcCurrency === fallback.market.currency
+              ? Math.round(srcMajor / fallback.market.usdRate)
+              : Math.round(targetPriceCents / targetDivisor / fallback.market.usdRate)
           const isOpen = row.status === 'available' && (row.units_available ?? 1) > 0
           return {
             id: row.id,
@@ -198,9 +224,9 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
               matchedSeed?.image ||
               fallback.items[idx % fallback.items.length]?.image ||
               '/images/yacht-hero.webp',
-            baseUsd: Math.round(major / fallback.market.usdRate),
-            basePriceCents: row.base_price_cents,
-            currency: (row.currency || fallback.market.currency) as CatalogItemView['currency'],
+            baseUsd,
+            basePriceCents: targetPriceCents,
+            currency: fallback.market.currency,
             vatRate: fallback.market.vatRate,
             capacityLabel: matchedSeed?.capacityLabel || {
               en: 'VIP Direct Fleet',

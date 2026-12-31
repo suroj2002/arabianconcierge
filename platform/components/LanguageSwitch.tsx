@@ -21,8 +21,6 @@ export default function LanguageSwitch({ lang }: { lang: Lang }) {
   function switchLang(nextLang: Lang) {
     if (nextLang === lang) return
     document.cookie = `lang=${nextLang}; path=/; max-age=31536000`
-    document.documentElement.lang = nextLang
-    document.documentElement.dir = nextLang === 'ar' ? 'rtl' : 'ltr'
     try {
       localStorage.setItem('lang', nextLang)
     } catch {}
@@ -30,8 +28,8 @@ export default function LanguageSwitch({ lang }: { lang: Lang }) {
     const params = new URLSearchParams(searchParams?.toString() || '')
     params.set('lang', nextLang)
     const qs = params.toString()
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
-    router.refresh()
+    // Apply dir, lang, font-family, and translated copy atomically on navigation to prevent glyph/RTL flash
+    window.location.assign(qs ? `${pathname}?${qs}` : pathname)
   }
 
   return (

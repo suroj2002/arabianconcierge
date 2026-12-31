@@ -211,15 +211,15 @@ export default function CatalogClient({
       {!isBespokeBrandView && (
         <div className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-1.5">
-            {NICHE_PILLS.map((np) => (
+            {NICHE_PILLS.filter((np) => !(market.id === 'riyadh' && np.id === 'yacht')).map((np) => (
               <Link
                 key={np.id}
                 href={`/${np.id}?market=${market.id}&lang=${lang}`}
                 className={
                   'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ' +
                   (np.id === niche.id
-                    ? 'btn-gold-luxury border-transparent font-bold'
-                    : 'border-[var(--border)] bg-[var(--card)] opacity-80 hover:border-[var(--ring)] hover:opacity-100')
+                    ? 'btn-gold-luxury border-transparent font-bold text-white'
+                    : 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--ring)]')
                 }
               >
                 {np.label[lang]}
@@ -230,12 +230,12 @@ export default function CatalogClient({
             {MARKET_PILLS.map((mp) => (
               <Link
                 key={mp.id}
-                href={`/${niche.id}?market=${mp.id}&lang=${lang}`}
+                href={`/${mp.id === 'riyadh' && niche.id === 'yacht' ? 'chauffeur' : niche.id}?market=${mp.id}&lang=${lang}`}
                 className={
                   'rounded-full px-2.5 py-1 text-[11px] font-semibold transition ' +
                   (mp.id === market.id
                     ? 'bg-[var(--muted)] font-bold text-[var(--ring)]'
-                    : 'opacity-65 hover:opacity-100')
+                    : 'text-[var(--foreground)] opacity-85 hover:opacity-100')
                 }
               >
                 {mp.label[lang]}
@@ -414,19 +414,19 @@ export default function CatalogClient({
                 </div>
               )}
 
-              {/* Bottom High-Contrast Pearl Overlay Card */}
+              {/* Bottom High-Contrast Pearl / Obsidian Overlay Card */}
               <div className="hero-float-card absolute inset-x-4 bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-xs">
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#9a7024]">
+                  <p className="text-[10px] font-extrabold uppercase tracking-widest text-[var(--ring)]">
                     <bdi dir="ltr">{market.airport}</bdi> · {t(lang, 'vipDesk')}
                   </p>
-                  <p className="font-serif-display text-xl font-bold text-[#14110c]">{flagship?.name}</p>
+                  <p className="font-serif-display text-xl font-bold text-[var(--card-foreground)]">{flagship?.name}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {market.payBadges.map((b) => (
                     <span
                       key={b}
-                      className="rounded-full border border-[#e0d3b8] bg-[#f7f2e7] px-2.5 py-1 text-[11px] font-bold text-[#4a4235]"
+                      className="rounded-full border border-[var(--border)] bg-[var(--muted)] px-2.5 py-1 text-[11px] font-bold text-[var(--foreground)]"
                     >
                       <bdi dir="ltr">{b}</bdi>
                     </span>
@@ -461,7 +461,13 @@ export default function CatalogClient({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)] rtl:tracking-normal">
-              {t(lang, 'collection')}
+              {niche.id === 'stays'
+                ? lang === 'ru'
+                  ? 'Проверенные виллы и расписание'
+                  : lang === 'ar'
+                  ? 'الفلل المعتمدة والتوفر المباشر'
+                  : 'Verified Villas & Availability'
+                : t(lang, 'collection')}
             </p>
             <h2 className="font-serif-display mt-1 text-3xl font-semibold sm:text-4xl">
               {t(lang, 'collectionTitle')}
@@ -605,6 +611,11 @@ export default function CatalogClient({
           <div>
             <span className="font-semibold text-[var(--ring)]">{brandName}</span> · {market.city[lang]},{' '}
             {market.country[lang]} ·{' '}
+            {!isBespokeBrandView && (
+              <span className="opacity-75">
+                {lang === 'ru' ? 'Демо-поддержка: ' : lang === 'ar' ? 'الدعم التجريبي: ' : 'Demo Support: '}
+              </span>
+            )}
             <a href={`tel:+${waDigits}`} className="underline">
               <bdi dir="ltr">+{waDigits}</bdi>
             </a>

@@ -1258,7 +1258,15 @@ export default function AdminDashboardPage() {
                 value={itemForm.name}
                 onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
                 className="w-full"
-                placeholder="Majesty 85ft Superyacht"
+                placeholder={
+                  operator.niche === 'stays'
+                    ? 'Palm Jumeirah 6BR Beachfront Villa'
+                    : operator.niche === 'rental'
+                    ? 'Lamborghini Huracán EVO Spyder'
+                    : operator.niche === 'chauffeur'
+                    ? 'Mercedes-Maybach S680'
+                    : 'Majesty 85ft Superyacht'
+                }
               />
             </label>
 
@@ -1271,7 +1279,15 @@ export default function AdminDashboardPage() {
                 value={itemForm.priceMajor}
                 onChange={(e) => setItemForm({ ...itemForm, priceMajor: e.target.value })}
                 className="w-full text-left"
-                placeholder="1760"
+                placeholder={
+                  operator.niche === 'stays'
+                    ? '4500'
+                    : operator.niche === 'rental'
+                    ? '3200'
+                    : operator.niche === 'chauffeur'
+                    ? '950'
+                    : '1760'
+                }
               />
             </label>
 
@@ -1295,7 +1311,15 @@ export default function AdminDashboardPage() {
                 value={itemForm.specs}
                 onChange={(e) => setItemForm({ ...itemForm, specs: e.target.value })}
                 className="w-full"
-                placeholder="85 ft · 4 cabins · jacuzzi · captain & crew"
+                placeholder={
+                  operator.niche === 'stays'
+                    ? '6 bedrooms · private beach · infinity pool · butler'
+                    : operator.niche === 'rental'
+                    ? 'V10 640 HP · full insurance · 250 km/day · valet delivery'
+                    : operator.niche === 'chauffeur'
+                    ? '3 guests · flight tracking · VIP meet & greet · Wi-Fi'
+                    : '85 ft · 4 cabins · jacuzzi · captain & crew'
+                }
               />
             </label>
 
@@ -1306,7 +1330,15 @@ export default function AdminDashboardPage() {
                 value={itemForm.photoUrl}
                 onChange={(e) => setItemForm({ ...itemForm, photoUrl: e.target.value })}
                 className="w-full text-left"
-                placeholder="/images/yacht-hero.webp"
+                placeholder={
+                  operator.niche === 'stays'
+                    ? '/images/stays-hero.webp'
+                    : operator.niche === 'rental'
+                    ? '/images/rental-lambo.webp'
+                    : operator.niche === 'chauffeur'
+                    ? '/images/car-maybach.webp'
+                    : '/images/yacht-hero.webp'
+                }
               />
             </label>
 

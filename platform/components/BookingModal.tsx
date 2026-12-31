@@ -53,6 +53,15 @@ export default function BookingModal({
 }: BookingModalProps) {
   const tomorrow = useMemo(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10), [])
 
+  // Close Booking Modal on Escape key (matching Voice AI modal)
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
   const isVariantOpen = (vId: string) => {
     const v = item.variants.find((x) => x.id === vId)
     if (!v || v.status !== 'available') return false
@@ -423,7 +432,7 @@ export default function BookingModal({
         {/* STEP 2: 15-Minute Hold + Official Payment Link + Receipt Upload + WhatsApp Export */}
         {paymentStep ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-8 pt-4">
               {/* Countdown & Reference Banner */}
               <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -806,7 +815,7 @@ export default function BookingModal({
         ) : (
           /* STEP 1: Client Info + Color/Unit Picker + Transparent Deposit Breakdown */
           <form onSubmit={handleStep1Submit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4">
               {/* Multi-Color / Multi-Unit Selector */}
               {item.variants.length > 0 && (
                 <div className="mb-4">
