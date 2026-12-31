@@ -103,7 +103,7 @@ export default function EmbedClient({
       const sb = loadSandboxState()
       const onUpsells = (sb.upsellsByNiche[niche.id] || [])
         .filter((u) => u.enabled)
-        .map((u) => `${u.label[lang]} (${u.priceLabel})`)
+        .map((u) => `${u.name[lang]} (${u.priceLabel})`)
         .join(', ')
       const customRules = (sb.knowledgeRules || [])
         .map((r) => r.body[lang] || r.body.en)
