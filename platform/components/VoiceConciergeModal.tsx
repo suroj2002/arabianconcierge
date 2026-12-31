@@ -444,7 +444,7 @@ export default function VoiceConciergeModal({
       const assistantOverrides: any = {
         firstMessage: firstMessages[lang],
         silenceTimeoutSeconds: 30,
-        maxDurationSeconds: 240,
+        maxDurationSeconds: vapiConfig.maxDurationSeconds || 240,
         transcriber: {
           provider: 'soniox',
           model: 'stt-rt-v5',
@@ -484,7 +484,6 @@ export default function VoiceConciergeModal({
           priceContext: `${totalMajor.toLocaleString()} ${currency} (20% deposit: ${depositMajor.toLocaleString()} ${currency})`,
           allowedUpsells: enabledUpsells || 'none',
         },
-        maxDurationSeconds: vapiConfig.maxDurationSeconds || 240,
       }
       await vapi.start(vapiConfig.assistantId, assistantOverrides)
     } catch {
