@@ -13,16 +13,11 @@ import {
   getServerVoiceBalance,
   saveInstanceBillingState,
 } from '@/lib/instance-config'
+import { getVoicePackageV2 } from '@/lib/saas-pricing'
 
 export const dynamic = 'force-dynamic'
 
 const TRON_USDT_CONTRACT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t'
-
-const PACKAGES: Record<string, { minutes: number; priceUsd: number }> = {
-  pack_100: { minutes: 100, priceUsd: 12 },
-  pack_500: { minutes: 500, priceUsd: 49 },
-  pack_1500: { minutes: 1500, priceUsd: 129 },
-}
 
 export async function POST(request: NextRequest) {
   const authed = await isAdminAuthenticated()
@@ -47,7 +42,7 @@ export async function POST(request: NextRequest) {
     .trim()
     .replace(/^0x/i, '')
 
-  const pkg = PACKAGES[packageId]
+  const pkg = getVoicePackageV2(packageId)
   if (!pkg) {
     return NextResponse.json({ success: false, error: 'Invalid package selected' }, { status: 400 })
   }

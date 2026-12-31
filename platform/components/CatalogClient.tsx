@@ -182,8 +182,8 @@ export default function CatalogClient({
                 <span>{t(lang, 'liveDeskOnline')}</span>
               </span>
               {isDemoCatalog && (
-                <span className="hidden shrink-0 rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--ring)] lg:inline-flex">
-                  {t(lang, 'demoBadge')}
+                <span className="hidden shrink-0 rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--ring)] lg:inline-flex">
+                  {t(lang, 'demoProofBadge')}
                 </span>
               )}
             </div>
@@ -206,6 +206,18 @@ export default function CatalogClient({
           <ThemeToggle theme={theme} lang={lang} />
         </div>
       </header>
+
+      {/* Phase 3: Visible Interactive Demo Indicator (distinguishes demo from real broker storefronts) */}
+      {isDemoCatalog && (
+        <div className="mx-auto mt-3 max-w-6xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--ring)]/35 bg-[var(--ring)]/10 px-4 py-2 text-xs font-semibold text-[var(--foreground)]">
+            <span>ℹ️ {t(lang, 'demoBadge')}</span>
+            <Link href={`/book-demo?lang=${lang}`} className="font-bold text-[var(--ring)] underline">
+              {lang === 'ru' ? 'Заказать внедрение →' : lang === 'ar' ? 'اطلب تفعيل منصتك ←' : 'Request Real Setup →'}
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Subtle Vertical & City Explorer on Root Portal */}
       {!isBespokeBrandView && (
@@ -272,7 +284,7 @@ export default function CatalogClient({
           <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-semibold">
               <ShieldCheck size={13} className="text-[var(--ring)]" />
-              <span>{t(lang, 'proofVerified')}</span>
+              <span>{isDemoCatalog ? t(lang, 'demoProofBadge') : t(lang, 'proofVerified')}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-semibold">
               <Zap size={13} className="text-[var(--ring)]" />
@@ -461,7 +473,9 @@ export default function CatalogClient({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--ring)] rtl:tracking-normal">
-              {niche.id === 'stays'
+              {isDemoCatalog
+                ? t(lang, 'demoCollection')
+                : niche.id === 'stays'
                 ? lang === 'ru'
                   ? 'Проверенные виллы и расписание'
                   : lang === 'ar'
@@ -611,14 +625,19 @@ export default function CatalogClient({
           <div>
             <span className="font-semibold text-[var(--ring)]">{brandName}</span> · {market.city[lang]},{' '}
             {market.country[lang]} ·{' '}
-            {!isBespokeBrandView && (
-              <span className="opacity-75">
-                {lang === 'ru' ? 'Демо-поддержка: ' : lang === 'ar' ? 'الدعم التجريبي: ' : 'Demo Support: '}
-              </span>
+            {isDemoCatalog ? (
+              <Link href={`/book-demo?lang=${lang}`} className="underline">
+                {lang === 'ru'
+                  ? 'Запросить консультацию по платформе'
+                  : lang === 'ar'
+                  ? 'استشارة المنصة التفاعلية'
+                  : 'Platform Consultation (Interactive Demo)'}
+              </Link>
+            ) : (
+              <a href={`tel:+${waDigits}`} className="underline">
+                <bdi dir="ltr">+{waDigits}</bdi>
+              </a>
             )}
-            <a href={`tel:+${waDigits}`} className="underline">
-              <bdi dir="ltr">+{waDigits}</bdi>
-            </a>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link

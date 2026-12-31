@@ -29,6 +29,11 @@ import {
   type SandboxState,
   type VoiceTierId,
 } from '@/lib/sandbox-store'
+import {
+  DEFAULT_VOICE_COST_PROFILES,
+  computePackageUnitEconomics,
+  type VoiceCostProfile,
+} from '@/lib/saas-pricing'
 
 interface AdminAiBillingViewProps {
   lang: Lang
@@ -210,6 +215,10 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
     null
   )
   const [copiedWallet, setCopiedWallet] = useState(false)
+  const [calcProfile, setCalcProfile] = useState<'vip' | 'eco'>('vip')
+  const [costProfiles, setCostProfiles] = useState<Record<'vip' | 'eco', VoiceCostProfile>>(
+    DEFAULT_VOICE_COST_PROFILES
+  )
 
   useEffect(() => {
     const initial = loadSandboxState()
@@ -789,6 +798,137 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
         <p className="text-end text-xs font-bold text-emerald-700">
           Apple Pay · Visa / MC · USDT (TRC20)
         </p>
+
+        {/* Admin-Only Operating Cost & Contribution Margin Calculator (hidden in visitor ?sandbox=1) */}
+        {!isVisitorSandbox && (
+          <div className="mt-4 rounded-3xl border border-[var(--border)] bg-[var(--muted)]/40 p-5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-serif-display text-xl font-bold">
+                  {lang === 'ru'
+                    ? 'Калькулятор себестоимости и маржи Voice AI (Только для админа)'
+                    : lang === 'ar'
+                    ? 'حاسبة التكلفة والهامش التشغيلي (للإدارة فقط)'
+                    : 'Admin Operating Cost & Margin Calculator (Estimates)'}
+                </h4>
+                <p className="text-[11px] opacity-70">
+                  {lang === 'ru'
+                    ? 'Примерные оценки расходов провайдеров — не являются фактическим биллингом.'
+                    : lang === 'ar'
+                    ? 'تقديرات استرشادية لتكلفة المزودين وليست فواتير فعلية.'
+                    : 'Configurable provider cost estimates (example defaults — not actual provider billing).'}
+                </p>
+              </div>
+              <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--card)] p-0.5 text-[11px] font-bold">
+                {(['vip', 'eco'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setCalcProfile(p)}
+                    className={
+                      'rounded-full px-3 py-1 transition ' +
+                      (calcProfile === p ? 'btn-gold-luxury' : 'opacity-75')
+                    }
+                  >
+                    {p === 'vip' ? 'VIP Voice' : 'Eco Voice'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(() => {
+              const activeCost = costProfiles[calcProfile]
+              const setField = (k: keyof Omit<VoiceCostProfile, 'profileName'>, v: number) => {
+                setCostProfiles((prev) => ({
+                  ...prev,
+                  [calcProfile]: {
+                    ...prev[calcProfile],
+                    [k]: Number.isFinite(v) && v >= 0 ? v : 0,
+                  },
+                }))
+              }
+              return (
+                <div className="mt-4 space-y-4">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {(
+                      [
+                        ['vapiHostingPerMin', 'Vapi / min ($)'],
+                        ['sttPerMin', 'STT / min ($)'],
+                        ['ttsPerMin', 'TTS / min ($)'],
+                        ['llmPerMin', 'LLM / min ($)'],
+                        ['telephonyPerMin', 'Telephony / min ($)'],
+                        ['otherPerMin', 'Other / min ($)'],
+                        ['paymentFeePercent', 'Pay Fee (%)'],
+                        ['paymentFeeFixedUsd', 'Pay Fixed ($)'],
+                      ] as Array<[keyof Omit<VoiceCostProfile, 'profileName'>, string]>
+                    ).map(([field, label]) => (
+                      <label key={field} className="block">
+                        <span className="mb-1 block text-[10px] font-bold uppercase opacity-70">{label}</span>
+                        <input
+                          type="number"
+                          step="0.001"
+                          min="0"
+                          dir="ltr"
+                          value={activeCost[field]}
+                          onChange={(e) => setField(field, Number(e.target.value))}
+                          className="w-full py-1.5 text-xs"
+                        />
+                      </label>
+                    ))}
+                  </div>
+
+                  <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--card-solid)]">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="border-b border-[var(--border)] bg-[var(--muted)]/50 font-bold uppercase">
+                        <tr>
+                          <th className="px-3 py-2">Package</th>
+                          <th className="px-3 py-2">Est. Cost/Min</th>
+                          <th className="px-3 py-2">Est. Pkg Cost</th>
+                          <th className="px-3 py-2">Pay Fee</th>
+                          <th className="px-3 py-2">Est. Contribution</th>
+                          <th className="px-3 py-2">Margin</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {VOICE_TOPUP_PACKAGES.map((pkg) => {
+                          const econ = computePackageUnitEconomics({
+                            priceUsd: pkg.priceUsd,
+                            minutes: pkg.minutes,
+                            costProfile: activeCost,
+                          })
+                          return (
+                            <tr key={pkg.id} className="border-b border-[var(--border)] last:border-0">
+                              <td className="px-3 py-2 font-bold">
+                                {pkg.minutes} min (${pkg.priceUsd})
+                              </td>
+                              <td className="px-3 py-2 font-mono">${econ.costPerMin.toFixed(3)}</td>
+                              <td className="px-3 py-2 font-mono">${econ.estimatedPackageCost.toFixed(2)}</td>
+                              <td className="px-3 py-2 font-mono">${econ.paymentFee.toFixed(2)}</td>
+                              <td className="px-3 py-2 font-mono font-bold">
+                                ${econ.contributionUsd.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2">
+                                {econ.isNegativeMargin ? (
+                                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 font-bold text-rose-700">
+                                    ⚠ {econ.marginPct}% (Negative)
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-700">
+                                    {econ.marginPct}%
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )
+            })()}
+          </div>
+        )}
       </div>
 
       {/* Verified Upsells (ON/OFF) & Strict Knowledge Base */}

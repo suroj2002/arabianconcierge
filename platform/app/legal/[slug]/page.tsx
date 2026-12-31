@@ -44,7 +44,11 @@ const LEGAL_DOCS: Record<LegalSlug, Record<Lang, LegalDoc>> = {
         },
         {
           heading: '5. Data Isolation, Retention & Your Rights',
-          body: 'Your booking records are isolated to the operating concierge desk fulfilling your reservation and are never sold to third parties. You may request access, correction, or deletion of your personal data at any time by contacting the operator desk listed in the site footer.',
+          body: 'Your booking records are isolated to the operating concierge desk fulfilling your reservation and are never sold to third parties. Audio recordings and transcripts are retained only as configured for booking verification and quality control. You may request access, correction, or deletion of your personal data at any time by contacting the operator desk listed in the site footer.',
+        },
+        {
+          heading: '6. Third-Party Services & Interactive Demo Notice',
+          body: 'Depending on operator configuration, this platform integrates with third-party providers including Stripe, Ziina, Paddle, TRON public network explorers, Vapi, ElevenLabs, Google Gemini, Telegram, and Meta WhatsApp Cloud API. Interactive demo pages display sample fleet, pricing, and availability only and do not process real transactions.',
         },
       ],
     },
@@ -119,8 +123,8 @@ const LEGAL_DOCS: Record<LegalSlug, Record<Lang, LegalDoc>> = {
           body: 'Displayed package rates reflect the selected duration multiplier and applicable local VAT (e.g., 5% UAE/Oman, 15% KSA, 0% Qatar). Optional verified add-ons selected during booking are itemized in your confirmation summary.',
         },
         {
-          heading: '4. Safety, Weather & Force Majeure',
-          body: 'Coast Guard weather warnings, mechanical safety inspections, or government protocol restrictions may require rescheduling. In the event an operator cannot deliver the reserved unit due to force majeure or safety advisories, guests are offered priority rescheduling, an equivalent/upgraded unit, or a full deposit refund.',
+          heading: '4. Safety, Weather & Broker vs. Platform Responsibility',
+          body: 'Coast Guard weather warnings, mechanical safety inspections, or government protocol restrictions may require rescheduling. Arabian Concierge provides software and AI concierge infrastructure; actual fleet delivery, local licensing, and customer service fulfillment remain the responsibility of the operating broker. Interactive demos do not represent live binding inventory.',
         },
       ],
     },

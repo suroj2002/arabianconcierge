@@ -8,6 +8,7 @@ import { getPublicPaymentConfig } from '@/lib/stripe/server'
 import { getInstanceBillingState, parseEnabledModules } from '@/lib/instance-config'
 import type { Lang } from '@/lib/i18n-ui'
 import CatalogClient from '@/components/CatalogClient'
+import B2BHomepage from '@/components/B2BHomepage'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,9 +50,30 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
   const urlWa = pickParam(searchParams.wa)
   const urlPaylink = pickParam(searchParams.paylink)
   const urlUsdt = pickParam(searchParams.usdt)
+  const urlTrial = pickParam(searchParams.trial)
   const showSetupInitial = pickParam(searchParams.setup) === '1'
   const runtimeCfg = await getRuntimeSettings()
   const billingState = await getInstanceBillingState()
+
+  // Phase 2: Show B2B SaaS Homepage on platform marketing root when no niche/operator/broker params are active
+  // and this deployment is not pinned as a dedicated broker storefront.
+  const isBrokerOnlyDeployment =
+    process.env.INSTANCE_MODE === 'broker' || process.env.BROKER_STOREFRONT_ONLY === 'true'
+  const hasStorefrontIntent = Boolean(
+    urlNiche ||
+      urlMarket ||
+      operatorSlug ||
+      urlBrand ||
+      urlWa ||
+      urlPaylink ||
+      urlUsdt ||
+      urlTrial ||
+      showSetupInitial ||
+      isBrokerOnlyDeployment
+  )
+  if (!hasStorefrontIntent) {
+    return <B2BHomepage lang={lang} theme={theme} />
+  }
 
   if (billingState.status === 'paused') {
     return (
@@ -279,6 +301,7 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
   // Client links (brand / operator slug / operator WhatsApp) lock the page to that operator:
   // niche & market explorer pills are hidden so end clients can't wander to another vertical.
   const isBespokeBrandView = Boolean(urlBrand || operatorSlug || urlWa)
+  const isDemoCatalog = !dbCatalogItems && !isBespokeBrandView && !isBrokerOnlyDeployment
 
   return (
     <CatalogClient
@@ -294,7 +317,7 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
       onlinePayments={getPublicPaymentConfig()}
       enabledModules={parseEnabledModules(pickParam(searchParams.modules))}
       isBespokeBrandView={isBespokeBrandView}
-      isDemoCatalog={!dbCatalogItems}
+      isDemoCatalog={isDemoCatalog}
       showSetupInitial={showSetupInitial}
       market={fallback.market}
       niche={fallback.niche}

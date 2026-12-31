@@ -3,6 +3,11 @@
 // Bridges Storefront Bookings <-> Step-2 Receipt/KYC <-> Telegram 1-Click Verify <-> /admin Dashboard
 // ============================================================
 import { readBlobJson, writeBlobJson } from '@/lib/blob-kv'
+import {
+  computeBookingWindowMs,
+  intervalsOverlapWithBuffer,
+} from '@/lib/booking-overlap'
+import type { MarketId } from '@/lib/types/database'
 
 export const ADMIN_STATE_BLOB_PATH = 'state/admin_state_v1.json'
 export const BLOB_HOLD_WINDOW_MS = 15 * 60 * 1000
@@ -23,6 +28,7 @@ export interface SyncedFleetRow {
 export interface SyncedBookingRow {
   id: string
   item_id: string
+  resource_id?: string | null
   variant_id?: string | null
   variant_label?: string | null
   operator_brand?: string | null
@@ -32,7 +38,13 @@ export interface SyncedBookingRow {
   customer_name: string
   customer_phone: string
   start_date: string
+  end_date?: string | null
   start_time: string
+  duration_value?: string | null
+  start_at_ms?: number | null
+  end_at_ms?: number | null
+  booking_mode?: 'instant_booking' | 'request_to_book'
+  payment_flow?: 'flow_a_broker'
   total_cents: number
   deposit_cents: number
   currency: string
@@ -76,20 +88,51 @@ export async function findConflictingBlobBooking(params: {
   itemId: string
   variantId?: string | null
   startDate: string
+  endDate?: string | null
+  startTime?: string | null
+  durationValue?: string | null
+  market?: MarketId
+  bufferMinutes?: number
 }): Promise<{ reason: 'paid' | 'hold'; booking: SyncedBookingRow } | null> {
   try {
     const existing = await getAdminStateBlob()
     const bookings = Array.isArray(existing?.bookings) ? existing!.bookings : []
     const now = Date.now()
     const reqVariant = (params.variantId || '').trim()
+    const candidateWindow = computeBookingWindowMs({
+      startDate: params.startDate,
+      endDate: params.endDate,
+      startTime: params.startTime,
+      durationValue: params.durationValue,
+      market: params.market,
+    })
 
     for (const b of bookings) {
-      if (b.item_id !== params.itemId || b.start_date !== params.startDate) continue
+      const samePhysicalResource =
+        (b.resource_id && b.resource_id === `${params.itemId}:${reqVariant || 'default'}`) ||
+        (b.item_id === params.itemId &&
+          (!reqVariant || !(b.variant_id || '').trim() || reqVariant === (b.variant_id || '').trim()))
+      if (!samePhysicalResource) continue
 
-      const rowVariant = (b.variant_id || '').trim()
-      if (reqVariant && rowVariant && reqVariant !== rowVariant) {
-        continue
-      }
+      const existingWindow =
+        b.start_at_ms && b.end_at_ms
+          ? { startMs: b.start_at_ms, endMs: b.end_at_ms }
+          : computeBookingWindowMs({
+              startDate: b.start_date,
+              endDate: b.end_date,
+              startTime: b.start_time,
+              durationValue: b.duration_value,
+              market: params.market,
+            })
+
+      const overlaps = intervalsOverlapWithBuffer({
+        existingStartMs: existingWindow.startMs,
+        existingEndMs: existingWindow.endMs,
+        candidateStartMs: candidateWindow.startMs,
+        candidateEndMs: candidateWindow.endMs,
+        bufferMinutes: params.bufferMinutes ?? 0,
+      })
+      if (!overlaps) continue
 
       if (b.payment_status === 'deposit_paid' || b.payment_status === 'full_paid') {
         return { reason: 'paid', booking: b }

@@ -33,9 +33,16 @@ export interface TrialActivityEvent {
   at: string
 }
 
+export type TrialTierType =
+  | 'public_voice_180s'
+  | 'admin_sandbox_24h'
+  | 'personalized_demo_7d'
+  | 'business_pilot_14d'
+
 export interface TrialLinkRecord {
   id: string
   sig: string
+  trial_tier?: TrialTierType
   brand_name: string
   niche: NicheId
   market: MarketId
@@ -43,6 +50,11 @@ export interface TrialLinkRecord {
   lang: Lang
   voice_limit_sec: number
   voice_used_sec: number
+  admin_expires_at?: string | null
+  chat_limit?: number
+  chat_used?: number
+  demo_booking_limit?: number
+  demo_bookings_used?: number
   active_call_id?: string | null
   active_call_lock_until?: string | null
   deducted_call_ids: string[]
@@ -166,16 +178,25 @@ export async function createTrialLink(input: {
   whatsapp: string
   lang: Lang
   voice_limit_sec?: number
+  trial_tier?: TrialTierType
 }): Promise<TrialLinkView> {
   const existing = await getTrialLinks()
   const rand = crypto.randomBytes(4).toString('hex')
   const id = `tr_${rand}`
   const sig = signTrialId(id)
   const limit = Math.max(60, Math.min(3600, Math.round(input.voice_limit_sec || DEFAULT_TRIAL_VOICE_SEC)))
+  const tier: TrialTierType = input.trial_tier || 'public_voice_180s'
+  const adminHours =
+    tier === 'business_pilot_14d'
+      ? 14 * 24
+      : tier === 'personalized_demo_7d'
+      ? 7 * 24
+      : 24
 
   const record: TrialLinkRecord = {
     id,
     sig,
+    trial_tier: tier,
     brand_name: input.brand_name.trim().slice(0, 80) || 'VIP Broker Demo',
     niche: input.niche,
     market: input.market,
@@ -183,6 +204,11 @@ export async function createTrialLink(input: {
     lang: input.lang,
     voice_limit_sec: limit,
     voice_used_sec: 0,
+    admin_expires_at: new Date(Date.now() + adminHours * 3600 * 1000).toISOString(),
+    chat_limit: tier === 'business_pilot_14d' ? 200 : tier === 'personalized_demo_7d' ? 80 : 30,
+    chat_used: 0,
+    demo_booking_limit: tier === 'business_pilot_14d' ? 25 : 10,
+    demo_bookings_used: 0,
     active_call_id: null,
     active_call_lock_until: null,
     deducted_call_ids: [],

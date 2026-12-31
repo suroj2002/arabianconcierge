@@ -24,11 +24,21 @@ import { ta } from '@/lib/i18n-admin'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import type { Lang } from '@/lib/types/database'
 
+interface AdminBookingSummary {
+  id: string
+  total_cents: number
+  deposit_cents: number
+  currency: string
+  payment_status: string
+  created_at: string
+}
+
 interface AdminCallCenterViewProps {
   mode: 'analytics' | 'calls'
   lang: Lang
   calls: VoiceCallRecord[]
   analytics: CallAnalyticsSummary
+  bookings?: AdminBookingSummary[]
   onOpenCallsTab?: () => void
 }
 
@@ -74,8 +84,11 @@ export default function AdminCallCenterView({
   lang,
   calls,
   analytics,
+  bookings = [],
   onOpenCallsTab,
 }: AdminCallCenterViewProps) {
+  const [dataScope, setDataScope] = useState<'all' | 'production' | 'test' | 'demo'>('all')
+  const [dateRange, setDateRange] = useState<'7d' | '30d' | 'all'>('30d')
   const [callFilter, setCallFilter] = useState<'all' | 'purchased' | 'rejected' | 'thinking'>('all')
   const [expandedId, setExpandedId] = useState<string | null>(calls[0]?.id || null)
   const [playingId, setPlayingId] = useState<string | null>(null)
@@ -199,8 +212,112 @@ export default function AdminCallCenterView({
     const maxDaily = Math.max(1, ...analytics.dailySeries.map((d) => d.calls))
     const funnelMax = Math.max(1, analytics.funnel.contacted)
 
+    // Phase 12: Separated Demo / Test / Production & Date Range ROI Summary
+    const cutoffMs =
+      dateRange === '7d'
+        ? Date.now() - 7 * 86400 * 1000
+        : dateRange === '30d'
+        ? Date.now() - 30 * 86400 * 1000
+        : 0
+
+    const filteredRoiBookings = bookings.filter((b) => {
+      if (cutoffMs && Date.parse(b.created_at || '') < cutoffMs) return false
+      if (dataScope === 'demo') return b.id.includes('demo') || b.id.startsWith('man-')
+      if (dataScope === 'test') return b.id.startsWith('test_')
+      if (dataScope === 'production') return !b.id.includes('demo') && !b.id.startsWith('test_')
+      return true
+    })
+    const filteredRoiCalls = calls.filter((c) => {
+      if (cutoffMs && Date.parse(c.created_at || '') < cutoffMs) return false
+      if (dataScope === 'demo') return Boolean(c.is_sample)
+      if (dataScope === 'production') return !c.is_sample
+      return true
+    })
+
+    const confirmedBookings = filteredRoiBookings.filter((b) =>
+      ['deposit_paid', 'full_paid'].includes(b.payment_status)
+    )
+    const cancelledCount = filteredRoiBookings.filter((b) => b.payment_status === 'cancelled').length
+    const refundedCount = filteredRoiBookings.filter((b) => b.payment_status === 'refunded').length
+    const retainedDepositCents = confirmedBookings.reduce((s, b) => s + (b.deposit_cents || 0), 0)
+    const retainedBookingValueCents = confirmedBookings.reduce((s, b) => s + (b.total_cents || 0), 0)
+    const voiceMinutesConsumed = Math.round(
+      filteredRoiCalls.reduce((s, c) => s + (c.duration_sec || 0), 0) / 60
+    )
+    const estimatedAiCostUsd = Number((voiceMinutesConsumed * 0.14).toFixed(2))
+
     return (
       <section className="mt-6 space-y-6">
+        {/* Phase 12: ROI & Business Metrics Extension (Separated Scope & Date Filter) */}
+        <div className="luxury-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif-display text-2xl font-semibold">
+                {lang === 'ru'
+                  ? 'Бизнес-аналитика и ROI (разделение данных)'
+                  : lang === 'ar'
+                  ? 'تحليلات الأعمال والعائد (فصل البيانات)'
+                  : 'Business & ROI Breakdown'}
+              </h2>
+              <p className="text-[11px] opacity-70">
+                {lang === 'ru'
+                  ? 'Депозиты и полная стоимость брони указаны раздельно. Отменённые и возвращённые не включены в выручку.'
+                  : lang === 'ar'
+                  ? 'يُفصل العربون عن إجمالي قيمة الحجز، ولا تُحتسب الحجوزات الملغاة أو المستردة كإيراد.'
+                  : 'Deposits and total booking value are tracked separately. Unpaid, cancelled, and refunded items are excluded from retained revenue.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+              <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--muted)]/50 p-0.5">
+                {(['all', 'production', 'test', 'demo'] as const).map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    onClick={() => setDataScope(sc)}
+                    className={
+                      'rounded-full px-2.5 py-1 capitalize ' +
+                      (dataScope === sc ? 'btn-gold-luxury' : 'opacity-75')
+                    }
+                  >
+                    {sc}
+                  </button>
+                ))}
+              </div>
+              <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--muted)]/50 p-0.5">
+                {(['7d', '30d', 'all'] as const).map((dr) => (
+                  <button
+                    key={dr}
+                    type="button"
+                    onClick={() => setDateRange(dr)}
+                    className={
+                      'rounded-full px-2.5 py-1 uppercase ' +
+                      (dateRange === dr ? 'btn-gold-luxury' : 'opacity-75')
+                    }
+                  >
+                    {dr}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 text-xs">
+            {[
+              { k: 'AI Enquiries', v: String(filteredRoiCalls.length) },
+              { k: 'Confirmed Bookings', v: String(confirmedBookings.length) },
+              { k: 'Cancelled / Refunded', v: `${cancelledCount} / ${refundedCount}` },
+              { k: 'Deposits Collected', v: formatMoney(retainedDepositCents, analytics.currency) },
+              { k: 'Total Booking Value', v: formatMoney(retainedBookingValueCents, analytics.currency) },
+              { k: 'Est. AI Cost (Voice)', v: `$${estimatedAiCostUsd.toFixed(2)} (${voiceMinutesConsumed}m)` },
+            ].map((m) => (
+              <div key={m.k} className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/40 p-3">
+                <p className="text-[10px] font-bold uppercase opacity-65">{m.k}</p>
+                <p className="mt-1 font-mono text-sm font-extrabold">{m.v}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Top Row: Conversion Funnel + Rejection Reasons Donut Chart */}
         <div className="grid gap-5 lg:grid-cols-12">
           {/* Chart 1: Sales Conversion Funnel */}

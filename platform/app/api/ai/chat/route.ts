@@ -12,6 +12,7 @@ import { ratelimit } from '@/lib/ratelimit'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getFallbackCatalog } from '@/lib/catalog-fallback'
 import { recordServerChatTokens } from '@/lib/instance-config'
+import { detectHumanHandoff } from '@/lib/ai-rules'
 import type { Lang, MarketId, NicheId } from '@/lib/types/database'
 
 interface NormalizedCatalogItem {
@@ -86,6 +87,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: true,
         data: { reply, liveAi: false, guardrail: true },
+      })
+    }
+
+    // 1b. Authoritative Human Handoff check (manager request, payment dispute, exception)
+    const handoff = detectHumanHandoff(message, lang)
+    if (handoff.shouldHandoff && handoff.message) {
+      return NextResponse.json({
+        success: true,
+        data: { reply: handoff.message, liveAi: false, handoff: true, reason: handoff.reason },
       })
     }
 

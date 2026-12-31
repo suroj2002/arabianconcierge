@@ -1012,6 +1012,7 @@ export default function AdminDashboardPage() {
           lang={lang}
           calls={voiceCalls}
           analytics={callAnalytics}
+          bookings={bookings}
           onOpenCallsTab={() => setTab('calls')}
         />
       )}

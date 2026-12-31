@@ -1,6 +1,7 @@
 'use client'
 
 import type { NicheId } from '@/lib/types/database'
+import { VOICE_PACKAGES_V2 } from '@/lib/saas-pricing'
 
 export type VoiceTierId = 'vip' | 'eco'
 
@@ -38,12 +39,14 @@ export interface TopupPackage {
   discountLabel?: string
 }
 
-/** Public catalog packages — final retail prices only. */
-export const VOICE_TOPUP_PACKAGES: TopupPackage[] = [
-  { id: 'pack_100', minutes: 100, priceUsd: 12 },
-  { id: 'pack_500', minutes: 500, priceUsd: 49, badge: 'popular', discountLabel: '-10%' },
-  { id: 'pack_1500', minutes: 1500, priceUsd: 129, badge: 'season', discountLabel: '-20%' },
-]
+/** Public catalog packages — centralized v2 retail prices ($29 / $119 / $299). */
+export const VOICE_TOPUP_PACKAGES: TopupPackage[] = VOICE_PACKAGES_V2.map((p) => ({
+  id: p.id,
+  minutes: p.minutes,
+  priceUsd: p.priceUsd,
+  badge: p.badge,
+  discountLabel: p.discountLabel,
+}))
 
 const STORAGE_KEY = 'ac_broker_sandbox_v2'
 
