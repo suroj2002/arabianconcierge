@@ -14,6 +14,10 @@ export interface DailyVoiceUsageBucket {
 export interface InstanceBillingState {
   status: 'active' | 'paused'
   plan_mode: 'optional' | 'subscription'
+  active_plan_id?: string | null
+  included_plan_minutes: number
+  used_plan_minutes: number
+  grace_until?: string | null
   paddle_subscription_id?: string | null
   paddle_customer_id?: string | null
   credited_voice_minutes: number
@@ -63,6 +67,10 @@ export async function getInstanceBillingState(): Promise<InstanceBillingState> {
       ...base,
       status: envStatus === 'paused' ? 'paused' : base.status || 'active',
       plan_mode: base.plan_mode || envPlanMode,
+      active_plan_id: base.active_plan_id || null,
+      included_plan_minutes: Math.max(0, Number(base.included_plan_minutes || 0)),
+      used_plan_minutes: Math.max(0, Number(base.used_plan_minutes || 0)),
+      grace_until: base.grace_until || null,
       credited_voice_minutes: Math.max(0, Number(base.credited_voice_minutes || 0)),
       used_voice_minutes: Math.max(0, Number(base.used_voice_minutes || 0)),
       used_chat_tokens: Math.max(0, Number(base.used_chat_tokens || 0)),
@@ -80,6 +88,10 @@ export async function getInstanceBillingState(): Promise<InstanceBillingState> {
   const fresh: InstanceBillingState = {
     status: envStatus === 'paused' ? 'paused' : 'active',
     plan_mode: envPlanMode,
+    active_plan_id: null,
+    included_plan_minutes: 0,
+    used_plan_minutes: 0,
+    grace_until: null,
     credited_voice_minutes: 0,
     used_voice_minutes: 0,
     used_chat_tokens: 0,
@@ -123,8 +135,8 @@ export async function getServerVoiceBalance(): Promise<ServerVoiceBalanceSummary
   const byokUnlimited = (process.env.BYOK_UNLIMITED_VOICE || '').toLowerCase() === 'true'
   const enforcePrepaid = !byokUnlimited && (process.env.PREPAID_VOICE_ENFORCE || 'true').toLowerCase() !== 'false'
 
-  const totalMinutes = initialEnvMinutes + state.credited_voice_minutes
-  const usedMinutes = state.used_voice_minutes
+  const totalMinutes = initialEnvMinutes + state.credited_voice_minutes + state.included_plan_minutes
+  const usedMinutes = state.used_voice_minutes + state.used_plan_minutes
   const remainingMinutes = Math.max(0, totalMinutes - usedMinutes)
 
   // Compute trailing 7-day daily average strictly from real recorded usage (0 when no calls yet)
@@ -168,9 +180,14 @@ export async function recordServerVoiceUsage(callId: string, durationSec: number
       nextHistory.push({ date: today, minutes: billedMin })
     }
 
+    const planRem = Math.max(0, state.included_plan_minutes - state.used_plan_minutes)
+    const fromPlan = Math.min(planRem, billedMin)
+    const fromPrepaid = billedMin - fromPlan
+
     await saveInstanceBillingState({
       ...state,
-      used_voice_minutes: state.used_voice_minutes + billedMin,
+      used_plan_minutes: state.used_plan_minutes + fromPlan,
+      used_voice_minutes: state.used_voice_minutes + fromPrepaid,
       deducted_call_ids: [callId, ...state.deducted_call_ids],
       usage_history: nextHistory,
     })

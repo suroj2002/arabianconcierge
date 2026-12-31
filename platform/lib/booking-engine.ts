@@ -20,6 +20,7 @@ import {
   findConflictingBlobBooking,
   updateBookingInAdminBlob,
 } from '@/lib/admin-state-store'
+import { computeBookingWindowMs } from '@/lib/booking-overlap'
 import { signBookingVerificationToken } from '@/lib/utils/verify-token'
 import { calculatePrice } from '@/lib/utils/price'
 import { bookingFormSchema } from '@/lib/utils/validation'
@@ -577,11 +578,17 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     }
   }
 
-  // Enforce server-side double-payment & concurrent-checkout protection on (itemId + variantId + startDate)
+  // Enforce server-side double-payment, time-range overlap & buffer protection on physical resource
+  const prepBufferMin = Math.max(0, Number(process.env.BOOKING_BUFFER_MINUTES || 0))
   const slotConflict = await findConflictingBlobBooking({
     itemId: item.id,
     variantId: input.variantId || null,
     startDate: input.startDate,
+    endDate: input.endDate,
+    startTime: input.startTime,
+    durationValue: input.durationValue,
+    market: market.id,
+    bufferMinutes: prepBufferMin,
   })
   if (slotConflict) {
     const conflictError =
@@ -648,10 +655,21 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
 
   const fullWhatsappUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(waLines.join('\n'))}`
 
+  const bookingWindow = computeBookingWindowMs({
+    startDate: input.startDate,
+    endDate: input.endDate,
+    startTime: input.startTime,
+    durationValue: input.durationValue,
+    market: market.id,
+  })
+  const bookingMode =
+    process.env.BOOKING_MODE === 'request_to_book' ? 'request_to_book' : 'instant_booking'
+
   // Record booking into private Vercel Blob BEFORE online redirect or payment-link hold so /admin always tracks it!
   await appendBookingToAdminBlob({
     id: bookingId,
     item_id: item.id,
+    resource_id: `${item.id}:${input.variantId || 'default'}`,
     variant_id: input.variantId || null,
     variant_label: input.variantLabel || null,
     operator_brand: brandName,
@@ -659,7 +677,13 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     customer_name: input.customerName,
     customer_phone: input.customerPhone,
     start_date: input.startDate,
+    end_date: input.endDate,
     start_time: input.startTime,
+    duration_value: input.durationValue,
+    start_at_ms: bookingWindow.startMs,
+    end_at_ms: bookingWindow.endMs,
+    booking_mode: bookingMode,
+    payment_flow: 'flow_a_broker',
     total_cents: priceCalc.totalCents,
     deposit_cents: priceCalc.depositCents,
     currency: market.currency,
@@ -672,9 +696,11 @@ export async function executeBookingRequest(ctx: ExecuteBookingContext) {
     items: { name: `${item.name}${variantText}` },
   })
 
-  // If the client chose "pay online now", create a real hosted checkout (Stripe, else Ziina).
-  // Any gateway failure falls through to the payment-link hold flow below instead of erroring.
-  if (input.paymentChoice === 'deposit_online') {
+  // If the client chose "pay online now" (and booking mode allows instant online deposit), create a real hosted checkout (Stripe, else Ziina).
+  // In request_to_book mode, do not collect an online deposit for an unconfirmed slot unless ALLOW_DEPOSIT_ON_REQUEST=true.
+  const allowOnlineInMode =
+    bookingMode === 'instant_booking' || process.env.ALLOW_DEPOSIT_ON_REQUEST === 'true'
+  if (input.paymentChoice === 'deposit_online' && allowOnlineInMode) {
     try {
       const successUrl = `${ctx.origin}/booking/success?session_id={CHECKOUT_SESSION_ID}&booking_id=${bookingId}`
       const cancelUrl = `${ctx.origin}/booking/cancel?booking_id=${bookingId}`

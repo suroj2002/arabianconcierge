@@ -75,6 +75,28 @@ function resolveMinutesFromPayload(data: any): number {
   return 0
 }
 
+import { SAAS_PLANS } from '@/lib/saas-pricing'
+
+function resolvePlanFromPayload(data: any): { planId: string; includedMinutes: number } | null {
+  const customPlan = String(data?.custom_data?.plan_id || '').trim()
+  if (customPlan) {
+    const matched = SAAS_PLANS.find((p) => p.id === customPlan)
+    if (matched) return { planId: matched.id, includedMinutes: matched.includedVoiceMinutes }
+  }
+  const items = Array.isArray(data?.items) ? data.items : []
+  for (const item of items) {
+    const priceId = String(item?.price?.id || item?.price_id || '').trim()
+    if (!priceId) continue
+    for (const plan of SAAS_PLANS) {
+      const envVal = process.env[plan.paddlePriceEnvKey]
+      if (envVal && envVal === priceId) {
+        return { planId: plan.id, includedMinutes: plan.includedVoiceMinutes }
+      }
+    }
+  }
+  return null
+}
+
 export async function POST(request: NextRequest) {
   const secret = (process.env.PADDLE_WEBHOOK_SECRET || '').trim()
   const sigHeader = request.headers.get('paddle-signature') || ''
@@ -106,19 +128,29 @@ export async function POST(request: NextRequest) {
     }
 
     const addedMinutes = resolveMinutesFromPayload(data)
+    const planGrant = resolvePlanFromPayload(data)
     const nextState = {
       ...state,
       status: 'active' as const,
       paddle_customer_id: String(data?.customer_id || state.paddle_customer_id || '') || null,
       paddle_subscription_id:
         String(data?.subscription_id || state.paddle_subscription_id || '') || null,
+      ...(planGrant
+        ? {
+            active_plan_id: planGrant.planId,
+            included_plan_minutes: planGrant.includedMinutes,
+            used_plan_minutes: 0,
+            grace_until: null,
+          }
+        : {}),
+      // Prepaid purchased minutes are strictly additive and never expire on renewal
       credited_voice_minutes: state.credited_voice_minutes + addedMinutes,
       processed_transaction_ids: txId
         ? [txId, ...state.processed_transaction_ids]
         : state.processed_transaction_ids,
     }
     await saveInstanceBillingState(nextState)
-    return NextResponse.json({ received: true, addedMinutes })
+    return NextResponse.json({ received: true, addedMinutes, planGrant: planGrant?.planId || null })
   }
 
   if (
@@ -127,20 +159,35 @@ export async function POST(request: NextRequest) {
     (eventType === 'subscription.updated' &&
       ['active', 'trialing'].includes(String(data?.status || '')))
   ) {
+    const planGrant = resolvePlanFromPayload(data)
     await saveInstanceBillingState({
       ...state,
       status: 'active',
+      grace_until: null,
+      ...(planGrant
+        ? {
+            active_plan_id: planGrant.planId,
+            included_plan_minutes: planGrant.includedMinutes,
+            used_plan_minutes: 0,
+          }
+        : {}),
       paddle_subscription_id: String(data?.id || state.paddle_subscription_id || '') || null,
       paddle_customer_id: String(data?.customer_id || state.paddle_customer_id || '') || null,
     })
     return NextResponse.json({ received: true, status: 'active' })
   }
 
-  if (
-    eventType === 'subscription.canceled' ||
-    eventType === 'subscription.paused' ||
-    eventType === 'subscription.past_due'
-  ) {
+  if (eventType === 'subscription.past_due') {
+    const graceDays = Math.max(0, Number(process.env.SUBSCRIPTION_GRACE_DAYS || 3))
+    const graceUntil = new Date(Date.now() + graceDays * 86400 * 1000).toISOString()
+    await saveInstanceBillingState({
+      ...state,
+      grace_until: graceUntil,
+    })
+    return NextResponse.json({ received: true, graceUntil })
+  }
+
+  if (eventType === 'subscription.canceled' || eventType === 'subscription.paused') {
     // Only pause hosted instances configured with optional monthly subscription mode
     if (state.plan_mode === 'subscription') {
       await saveInstanceBillingState({

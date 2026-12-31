@@ -803,6 +803,36 @@ export default function VoiceConciergeModal({
                   ? 'بالضغط على الميكروفون، فإنك توافق على التحدث مع المساعد الصوتي الذكي وتسجيل المكالمة لضمان دقة الحجز.'
                   : 'By starting a call, you consent to AI voice assistance and call recording for booking accuracy.'}
               </p>
+              {vapiConfig.isTrial && !vapiConfig.balanceExhausted && typeof vapiConfig.remainingSeconds === 'number' && (
+                <p className="mt-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {lang === 'ru'
+                    ? `Остаток пробного времени: ${Math.floor(vapiConfig.remainingSeconds / 60)}:${String(vapiConfig.remainingSeconds % 60).padStart(2, '0')}`
+                    : lang === 'ar'
+                    ? `الوقت المتبقي للتجربة: ${Math.floor(vapiConfig.remainingSeconds / 60)}:${String(vapiConfig.remainingSeconds % 60).padStart(2, '0')}`
+                    : `Trial voice time remaining: ${Math.floor(vapiConfig.remainingSeconds / 60)}:${String(vapiConfig.remainingSeconds % 60).padStart(2, '0')}`}
+                </p>
+              )}
+              {vapiConfig.balanceExhausted && (
+                <div className="mt-3 w-full space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-[11px] font-semibold">
+                  <p>
+                    {lang === 'ru'
+                      ? 'Пробное голосовое время завершено (0:00).'
+                      : lang === 'ar'
+                      ? 'انتهى رصيد المكالمة الصوتية التجريبية (0:00).'
+                      : 'Voice trial minutes have expired (0:00).'}
+                  </p>
+                  <a
+                    href={`/book-demo?lang=${lang}`}
+                    className="btn-gold-luxury inline-block rounded-full px-4 py-1.5 text-[10px] font-extrabold uppercase text-white"
+                  >
+                    {lang === 'ru'
+                      ? 'Заказать полное подключение'
+                      : lang === 'ar'
+                      ? 'اطلب التفعيل الكامل'
+                      : 'Request Full Setup'}
+                  </a>
+                </div>
+              )}
               {voiceError && (
                 <div className="mt-3 w-full rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700">
                   {voiceError}
