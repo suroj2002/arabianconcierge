@@ -6,3 +6,5 @@ node_modules/
 screenshots/
 *.log
 *.tsbuildinfo
+.brokers-registry.json
+dist-brokers/

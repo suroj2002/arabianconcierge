@@ -223,6 +223,7 @@ export default function AdminDashboardPage() {
 
   const [notice, setNotice] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
+  const [copiedEmbed, setCopiedEmbed] = useState(false)
   const [gatewayStatus, setGatewayStatus] = useState({
     stripe: false,
     ziina: false,
@@ -1686,6 +1687,56 @@ export default function AdminDashboardPage() {
               {liveBrandedUrl}
             </p>
           </div>
+
+          {/* 1-Line Universal Website Widget Embed Code (WordPress / Wix / Shopify / Tilda / Custom Sites) */}
+          {(() => {
+            const origin =
+              typeof window !== 'undefined' ? window.location.origin : 'https://arabianconcierge.com'
+            const cleanWa = operator.whatsapp.replace(/\D/g, '')
+            const cleanBrand = (operator.brand_name || 'VIP CONCIERGE').replace(/"/g, '&quot;')
+            const embedSnippet = `<script src="${origin}/widget.js" data-niche="${operator.niche}" data-market="${operator.market}" data-brand="${cleanBrand}"${cleanWa ? ` data-wa="${cleanWa}"` : ''} data-lang="${lang}"${operator.payment_link_url ? ` data-paylink="${operator.payment_link_url.replace(/"/g, '&quot;')}"` : ''}${operator.usdt_trc20_wallet ? ` data-usdt="${operator.usdt_trc20_wallet.replace(/"/g, '&quot;')}"` : ''} defer></script>`
+
+            return (
+              <div className="luxury-card space-y-2.5 p-5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-bold text-[var(--ring)]">
+                      {lang === 'ru'
+                        ? '🔌 1-строчный код виджета для готового сайта (WordPress / Tilda / Wix / HTML)'
+                        : lang === 'ar'
+                        ? '🔌 كود التضمين من سطر واحد لأي موقع جاهز (WordPress / Wix / Shopify)'
+                        : '🔌 1-Line Embed Widget for Existing Websites (WordPress / Wix / Shopify / Tilda / HTML)'}
+                    </span>
+                    <p className="mt-0.5 text-[11px] opacity-70">
+                      {lang === 'ru'
+                        ? 'Добавьте перед </body>, чтобы подключить бронь слотов, оплаты, AI-чат и голосовой AI к любому дизайну.'
+                        : lang === 'ar'
+                        ? 'أضف هذا السطر قبل </body> لتفعيل الحجز والدفع والمساعد الذكي الصوتي على أي موقع.'
+                        : 'Paste before </body> on any existing client website to attach booking, deposit lock, AI chat, and Voice AI.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(embedSnippet)
+                      setCopiedEmbed(true)
+                      setTimeout(() => setCopiedEmbed(false), 1800)
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-3.5 py-1.5 font-bold text-[var(--accent-foreground)]"
+                  >
+                    {copiedEmbed ? <Check size={12} /> : <Copy size={12} />}
+                    <span>{copiedEmbed ? ta(lang, 'copied') : ta(lang, 'copyLink')}</span>
+                  </button>
+                </div>
+                <pre
+                  dir="ltr"
+                  className="overflow-x-auto whitespace-pre-wrap break-all rounded-xl border border-[var(--border)] bg-[var(--muted)]/60 p-3 font-mono text-[11px] opacity-85"
+                >
+                  {embedSnippet}
+                </pre>
+              </div>
+            )
+          })()}
         </section>
       )}
 

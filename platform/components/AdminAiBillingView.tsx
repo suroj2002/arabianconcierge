@@ -191,9 +191,33 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
   const L = LABELS[lang]
   const [state, setState] = useState<SandboxState | null>(null)
   const [newRule, setNewRule] = useState('')
+  const [liveCheckoutLinks, setLiveCheckoutLinks] = useState<Record<string, string | null>>({})
 
   useEffect(() => {
-    setState(loadSandboxState())
+    const initial = loadSandboxState()
+    setState(initial)
+    const isVisitorSandbox =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('sandbox') === '1'
+    if (!isVisitorSandbox) {
+      fetch('/api/admin/billing', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (!j?.success || !j?.data) return
+          if (j.data.checkoutLinks) setLiveCheckoutLinks(j.data.checkoutLinks)
+          const serverCredited = Number(j.data.credited_voice_minutes || 0)
+          if (serverCredited > 0) {
+            const baseSeed = 300
+            const syncedTotal = Math.max(initial.totalMinutes, baseSeed + serverCredited)
+            if (syncedTotal !== initial.totalMinutes) {
+              const merged = { ...initial, totalMinutes: syncedTotal }
+              setState(merged)
+              saveSandboxState(merged)
+            }
+          }
+        })
+        .catch(() => {})
+    }
   }, [])
 
   if (!state) return null
@@ -214,7 +238,17 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
     onNotify?.(L.toastTier(tier === 'vip' ? L.vipTitle : L.ecoTitle))
   }
 
-  const handleTopup = (minutes: number, priceUsd: number) => {
+  const handleTopup = (pkgId: string, minutes: number, priceUsd: number) => {
+    const liveUrl = liveCheckoutLinks[pkgId]
+    if (liveUrl) {
+      const sep = liveUrl.includes('?') ? '&' : '?'
+      window.open(
+        `${liveUrl}${sep}custom_data[package_id]=${encodeURIComponent(pkgId)}`,
+        '_blank',
+        'noopener,noreferrer'
+      )
+      return
+    }
     update({ ...state, totalMinutes: state.totalMinutes + minutes })
     onNotify?.(L.toastTopup(minutes, priceUsd))
   }
@@ -517,7 +551,7 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleTopup(pkg.minutes, pkg.priceUsd)}
+                  onClick={() => handleTopup(pkg.id, pkg.minutes, pkg.priceUsd)}
                   className={
                     'w-full rounded-full py-2.5 text-xs font-extrabold transition ' +
                     (isPopular
@@ -525,7 +559,9 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
                       : 'border border-[var(--border)] bg-[var(--muted)] hover:border-[var(--ring)]')
                   }
                 >
-                  +{pkg.minutes} min · {L.addPack}
+                  {liveCheckoutLinks[pkg.id]
+                    ? `+${pkg.minutes} min · $${pkg.priceUsd}`
+                    : `+${pkg.minutes} min · ${L.addPack}`}
                 </button>
               </div>
             )

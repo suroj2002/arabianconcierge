@@ -1080,9 +1080,27 @@ export default function BookingModal({
                 {loading ? t(lang, 'processing') : t(lang, 'proceedToPayment')}
               </button>
 
-              <div className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] opacity-65">
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-center text-[11px] opacity-65">
                 <ShieldCheck size={13} className="shrink-0 text-[var(--ring)]" />
                 <span>{t(lang, 'antiFakeBadge')}</span>
+                <span>·</span>
+                <a
+                  href={`/legal/terms?lang=${lang}&brand=${encodeURIComponent(brandName)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  {lang === 'ru' ? 'Условия' : lang === 'ar' ? 'الشروط' : 'Terms'}
+                </a>
+                <span>·</span>
+                <a
+                  href={`/legal/refund?lang=${lang}&brand=${encodeURIComponent(brandName)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  {lang === 'ru' ? 'Возврат (24ч)' : lang === 'ar' ? 'الاسترداد' : '24h Refund Policy'}
+                </a>
               </div>
             </div>
           </form>

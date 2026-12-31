@@ -680,6 +680,13 @@ export default function VoiceConciergeModal({
                   : t(lang, 'voiceTapToSpeak')}
               </p>
               <p className="mt-1 max-w-sm text-[11px] opacity-70">{t(lang, 'voiceIdleHint')}</p>
+              <p className="mt-1.5 max-w-sm text-[10px] opacity-55">
+                {lang === 'ru'
+                  ? 'Нажимая на микрофон, вы соглашаетесь на работу с AI-ассистентом и запись разговора для контроля качества бронирования.'
+                  : lang === 'ar'
+                  ? 'بالضغط على الميكروفون، فإنك توافق على التحدث مع المساعد الصوتي الذكي وتسجيل المكالمة لضمان دقة الحجز.'
+                  : 'By starting a call, you consent to AI voice assistance and call recording for booking accuracy.'}
+              </p>
               {voiceError && (
                 <div className="mt-3 w-full rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700">
                   {voiceError}
@@ -801,6 +808,21 @@ export default function VoiceConciergeModal({
                   <PhoneCall size={15} />
                   <span>{cbSubmitting ? t(lang, 'processing') : t(lang, 'callbackSubmitBtn')}</span>
                 </button>
+                <p className="text-center text-[10px] leading-snug opacity-60">
+                  {lang === 'ru'
+                    ? 'Запрашивая звонок, вы соглашаетесь с автоматическим AI-вызовом и записью разговора · '
+                    : lang === 'ar'
+                    ? 'بطلب الاتصال، فإنك توافق على مكالمة المساعد الذكي وتسجيلها لضمان جودة الخدمة · '
+                    : 'By requesting a callback, you consent to an automated AI voice call and recording · '}
+                  <a
+                    href={`/legal/privacy?lang=${lang}&brand=${encodeURIComponent(brandName)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline"
+                  >
+                    {lang === 'ru' ? 'Политика' : lang === 'ar' ? 'الخصوصية' : 'Privacy Policy'}
+                  </a>
+                </p>
               </form>
             )}
           </div>

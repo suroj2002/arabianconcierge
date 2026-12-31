@@ -9,5 +9,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/rental`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${base}/stays`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${base}/chauffeur`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${base}/legal/privacy`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${base}/legal/terms`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${base}/legal/refund`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
   ]
 }

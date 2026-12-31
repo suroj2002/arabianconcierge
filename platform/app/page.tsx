@@ -5,6 +5,7 @@ import { getAdminStateBlob } from '@/lib/admin-state-store'
 import { getFallbackCatalog, type CatalogItemView } from '@/lib/catalog-fallback'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getPublicPaymentConfig } from '@/lib/stripe/server'
+import { getInstanceBillingState, parseEnabledModules } from '@/lib/instance-config'
 import type { Lang } from '@/lib/i18n-ui'
 import CatalogClient from '@/components/CatalogClient'
 
@@ -50,6 +51,33 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
   const urlUsdt = pickParam(searchParams.usdt)
   const showSetupInitial = pickParam(searchParams.setup) === '1'
   const runtimeCfg = await getRuntimeSettings()
+  const billingState = await getInstanceBillingState()
+
+  if (billingState.status === 'paused') {
+    return (
+      <main
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6 text-center"
+      >
+        <div className="luxury-card w-full space-y-3 p-8">
+          <h1 className="font-serif-display text-3xl font-semibold">
+            {lang === 'ru'
+              ? 'Консьерж-сервис временно приостановлен'
+              : lang === 'ar'
+              ? 'الخدمة متوقفة مؤقتاً'
+              : 'Concierge Desk Temporarily Paused'}
+          </h1>
+          <p className="text-xs leading-relaxed opacity-75">
+            {lang === 'ru'
+              ? 'Доступ к витрине временно приостановлен. Администратор может возобновить работу в панели /admin.'
+              : lang === 'ar'
+              ? 'تم إيقاف الواجهة مؤقتاً. يمكن للمسؤول إعادة التفعيل من لوحة /admin.'
+              : 'Public reservations are temporarily paused. The account administrator may reactivate service in /admin.'}
+          </p>
+        </div>
+      </main>
+    )
+  }
 
   let resolvedNicheId = urlNiche
   let resolvedMarketId = urlMarket
@@ -238,6 +266,7 @@ export default async function HomePage({ searchParams = {} }: HomePageProps) {
       usdtBep20Wallet={resolvedUsdtBep20Wallet}
       telegramBotUsername={telegramBotUsername}
       onlinePayments={getPublicPaymentConfig()}
+      enabledModules={parseEnabledModules(pickParam(searchParams.modules))}
       isBespokeBrandView={isBespokeBrandView}
       isDemoCatalog={!dbCatalogItems}
       showSetupInitial={showSetupInitial}

@@ -25,6 +25,7 @@ interface CatalogClientProps {
   usdtBep20Wallet?: string | null
   telegramBotUsername?: string | null
   onlinePayments?: { stripeEnabled: boolean; ziinaEnabled: boolean }
+  enabledModules?: { booking: boolean; chat: boolean; voice: boolean; crypto: boolean }
   isBespokeBrandView: boolean
   isDemoCatalog?: boolean
   showSetupInitial: boolean
@@ -68,6 +69,7 @@ export default function CatalogClient({
   usdtBep20Wallet,
   telegramBotUsername,
   onlinePayments,
+  enabledModules = { booking: true, chat: true, voice: true, crypto: true },
   isBespokeBrandView,
   isDemoCatalog = false,
   showSetupInitial,
@@ -580,21 +582,45 @@ export default function CatalogClient({
               <bdi dir="ltr">+{waDigits}</bdi>
             </a>
           </div>
-          <div>{t(lang, 'footerRights')}</div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href={`/legal/privacy?lang=${lang}&brand=${encodeURIComponent(brandName)}`}
+              className="underline opacity-80 hover:opacity-100"
+            >
+              {lang === 'ru' ? 'Конфиденциальность' : lang === 'ar' ? 'الخصوصية' : 'Privacy'}
+            </Link>
+            <Link
+              href={`/legal/terms?lang=${lang}&brand=${encodeURIComponent(brandName)}`}
+              className="underline opacity-80 hover:opacity-100"
+            >
+              {lang === 'ru' ? 'Условия' : lang === 'ar' ? 'الشروط' : 'Terms'}
+            </Link>
+            <Link
+              href={`/legal/refund?lang=${lang}&brand=${encodeURIComponent(brandName)}`}
+              className="underline opacity-80 hover:opacity-100"
+            >
+              {lang === 'ru' ? 'Возврат' : lang === 'ar' ? 'الاسترداد' : 'Refund Policy'}
+            </Link>
+            <span>· {t(lang, 'footerRights')}</span>
+          </div>
         </div>
         {isDemoCatalog && <p className="mt-3 text-[11px] opacity-60">{t(lang, 'demoNote')}</p>}
       </footer>
 
       {/* Mobile Sticky Glass Conversion Bar */}
       <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-3 gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card-solid)]/95 p-1.5 shadow-2xl backdrop-blur-2xl md:hidden">
-        <button
-          type="button"
-          onClick={() => setShowVoiceModal(true)}
-          className="inline-flex items-center justify-center gap-1 truncate rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-2.5 text-center text-[11px] font-bold text-[var(--ring)]"
-        >
-          <Mic size={13} />
-          <span className="truncate">{t(lang, 'voiceShortBtn')}</span>
-        </button>
+        {enabledModules.voice ? (
+          <button
+            type="button"
+            onClick={() => setShowVoiceModal(true)}
+            className="inline-flex items-center justify-center gap-1 truncate rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-2.5 text-center text-[11px] font-bold text-[var(--ring)]"
+          >
+            <Mic size={13} />
+            <span className="truncate">{t(lang, 'voiceShortBtn')}</span>
+          </button>
+        ) : (
+          <span />
+        )}
         <a
           href={waHref}
           target="_blank"
@@ -615,19 +641,21 @@ export default function CatalogClient({
       </nav>
 
       {/* Floating 24/7 Strict-Guardrail AI Chat Concierge */}
-      <AiConciergeWidget
-        lang={lang}
-        niche={niche.id}
-        market={market.id}
-        brandName={brandName}
-        operatorId={operatorId}
-        lockedItemIds={lockedItemIds}
-        messages={aiMessages}
-        onMessagesChange={setAiMessages}
-      />
+      {enabledModules.chat && (
+        <AiConciergeWidget
+          lang={lang}
+          niche={niche.id}
+          market={market.id}
+          brandName={brandName}
+          operatorId={operatorId}
+          lockedItemIds={lockedItemIds}
+          messages={aiMessages}
+          onMessagesChange={setAiMessages}
+        />
+      )}
 
       {/* Live Voice AI & 15-Second Phone Callback Modal */}
-      {showVoiceModal && flagship && (
+      {enabledModules.voice && showVoiceModal && flagship && (
         <VoiceConciergeModal
           lang={lang}
           niche={niche.id}
@@ -663,8 +691,8 @@ export default function CatalogClient({
           operatorWhatsApp={waDigits}
           operatorId={operatorId}
           paymentLinkUrl={paymentLinkUrl}
-          usdtWallet={usdtWallet}
-          usdtBep20Wallet={usdtBep20Wallet}
+          usdtWallet={enabledModules.crypto ? usdtWallet : null}
+          usdtBep20Wallet={enabledModules.crypto ? usdtBep20Wallet : null}
           telegramBotUsername={telegramBotUsername}
           onlinePayments={onlinePayments}
           market={market}
