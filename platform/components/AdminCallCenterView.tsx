@@ -237,7 +237,7 @@ export default function AdminCallCenterView({
                     </div>
                     <div className="h-3.5 w-full overflow-hidden rounded-full bg-[var(--muted)]">
                       <div
-                        style={{ width: `${Math.max(8, pct)}%` }}
+                        style={{ width: `${st.val > 0 ? Math.max(8, pct) : 0}%` }}
                         className={`h-full rounded-full bg-gradient-to-r ${st.tone} transition-all duration-700`}
                       />
                     </div>

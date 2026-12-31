@@ -4,14 +4,19 @@ import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   Brain,
+  Check,
   CheckCircle2,
+  Copy,
   Cpu,
+  CreditCard,
   Gift,
   Lock,
   Plus,
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  Wallet,
+  X,
   Zap,
 } from 'lucide-react'
 import type { Lang } from '@/lib/i18n-ui'
@@ -191,41 +196,68 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
   const L = LABELS[lang]
   const [state, setState] = useState<SandboxState | null>(null)
   const [newRule, setNewRule] = useState('')
+  const [isVisitorSandbox, setIsVisitorSandbox] = useState(false)
   const [liveCheckoutLinks, setLiveCheckoutLinks] = useState<Record<string, string | null>>({})
+  const [platformUsdtWallet, setPlatformUsdtWallet] = useState<string | null>(null)
+  const [checkoutPkg, setCheckoutPkg] = useState<{
+    id: string
+    minutes: number
+    priceUsd: number
+  } | null>(null)
+  const [usdtTxid, setUsdtTxid] = useState('')
+  const [verifyingUsdt, setVerifyingUsdt] = useState(false)
+  const [checkoutFeedback, setCheckoutFeedback] = useState<{ ok: boolean; text: string } | null>(
+    null
+  )
+  const [copiedWallet, setCopiedWallet] = useState(false)
 
   useEffect(() => {
     const initial = loadSandboxState()
-    setState(initial)
-    const isVisitorSandbox =
+    const visitorMode =
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('sandbox') === '1'
-    if (!isVisitorSandbox) {
-      fetch('/api/admin/billing', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => {
-          if (!j?.success || !j?.data) return
-          if (j.data.checkoutLinks) setLiveCheckoutLinks(j.data.checkoutLinks)
-          const serverCredited = Number(j.data.credited_voice_minutes || 0)
-          if (serverCredited > 0) {
-            const baseSeed = 300
-            const syncedTotal = Math.max(initial.totalMinutes, baseSeed + serverCredited)
-            if (syncedTotal !== initial.totalMinutes) {
-              const merged = { ...initial, totalMinutes: syncedTotal }
-              setState(merged)
-              saveSandboxState(merged)
-            }
-          }
-        })
-        .catch(() => {})
+    setIsVisitorSandbox(visitorMode)
+
+    if (visitorMode) {
+      setState(initial)
+      return
     }
+
+    setState(initial)
+    fetch('/api/admin/billing', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j?.success || !j?.data) return
+        if (j.data.checkoutLinks) setLiveCheckoutLinks(j.data.checkoutLinks)
+        if (j.data.platformUsdtWallet) setPlatformUsdtWallet(j.data.platformUsdtWallet)
+        if (j.data.balance) {
+          const b = j.data.balance
+          const synced: SandboxState = {
+            ...initial,
+            totalMinutes: Number(b.totalMinutes || 0),
+            usedMinutes: Number(b.usedMinutes || 0),
+            dailyAvgMinutes: Number(b.dailyAvgMinutes || 0),
+            chatTokensUsed: Number(b.usedChatTokens || 0),
+            chatTokensRemaining: 0,
+          }
+          setState(synced)
+          saveSandboxState(synced)
+        }
+      })
+      .catch(() => {})
   }, [])
 
   if (!state) return null
 
   const minutesLeft = Math.max(0, state.totalMinutes - state.usedMinutes)
   const pctLeft = state.totalMinutes > 0 ? Math.min(100, Math.round((minutesLeft / state.totalMinutes) * 100)) : 0
-  const daysLeft = state.dailyAvgMinutes > 0 ? Math.round(minutesLeft / state.dailyAvgMinutes) : 0
-  const isLow = daysLeft < 7
+  const daysLeft =
+    minutesLeft === 0
+      ? 0
+      : state.dailyAvgMinutes > 0
+      ? Math.round(minutesLeft / state.dailyAvgMinutes)
+      : minutesLeft
+  const isLow = minutesLeft === 0 || (state.dailyAvgMinutes > 0 && daysLeft < 7)
   const upsells = state.upsellsByNiche[niche] || state.upsellsByNiche.yacht
 
   const update = (next: SandboxState) => {
@@ -239,18 +271,62 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
   }
 
   const handleTopup = (pkgId: string, minutes: number, priceUsd: number) => {
-    const liveUrl = liveCheckoutLinks[pkgId]
-    if (liveUrl) {
-      const sep = liveUrl.includes('?') ? '&' : '?'
-      window.open(
-        `${liveUrl}${sep}custom_data[package_id]=${encodeURIComponent(pkgId)}`,
-        '_blank',
-        'noopener,noreferrer'
-      )
+    if (isVisitorSandbox) {
+      update({ ...state, totalMinutes: state.totalMinutes + minutes })
+      onNotify?.(L.toastTopup(minutes, priceUsd))
       return
     }
-    update({ ...state, totalMinutes: state.totalMinutes + minutes })
-    onNotify?.(L.toastTopup(minutes, priceUsd))
+    setCheckoutFeedback(null)
+    setUsdtTxid('')
+    setCheckoutPkg({ id: pkgId, minutes, priceUsd })
+  }
+
+  async function verifyUsdtPackageTopup(e: React.FormEvent) {
+    e.preventDefault()
+    if (!checkoutPkg || !usdtTxid.trim()) return
+    setVerifyingUsdt(true)
+    setCheckoutFeedback(null)
+    try {
+      const res = await fetch('/api/billing/usdt-topup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageId: checkoutPkg.id,
+          txid: usdtTxid.trim(),
+        }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json?.success) {
+        setCheckoutFeedback({
+          ok: false,
+          text: json?.error || 'Could not verify transaction yet.',
+        })
+        return
+      }
+      const b = json.data?.balance
+      if (b && state) {
+        const next: SandboxState = {
+          ...state,
+          totalMinutes: Number(b.totalMinutes || state.totalMinutes + checkoutPkg.minutes),
+          usedMinutes: Number(b.usedMinutes || state.usedMinutes),
+          dailyAvgMinutes: Number(b.dailyAvgMinutes || state.dailyAvgMinutes),
+        }
+        update(next)
+      }
+      setCheckoutFeedback({
+        ok: true,
+        text:
+          lang === 'ru'
+            ? `✅ Оплата подтверждена! Начислено +${checkoutPkg.minutes} мин.`
+            : lang === 'ar'
+            ? `✅ تم تأكيد الدفع وإضافة +${checkoutPkg.minutes} دقيقة فوراً!`
+            : `✅ Payment verified on-chain! +${checkoutPkg.minutes} minutes unlocked.`,
+      })
+      setUsdtTxid('')
+      onNotify?.(`+${checkoutPkg.minutes} min unlocked!`)
+    } finally {
+      setVerifyingUsdt(false)
+    }
   }
 
   const handleToggleUpsell = (id: string) => {
@@ -559,16 +635,159 @@ export default function AdminAiBillingView({ lang, niche, onNotify }: AdminAiBil
                       : 'border border-[var(--border)] bg-[var(--muted)] hover:border-[var(--ring)]')
                   }
                 >
-                  {liveCheckoutLinks[pkg.id]
-                    ? `+${pkg.minutes} min · $${pkg.priceUsd}`
-                    : `+${pkg.minutes} min · ${L.addPack}`}
+                  {isVisitorSandbox
+                    ? `+${pkg.minutes} min · ${L.addPack}`
+                    : `+${pkg.minutes} min · $${pkg.priceUsd}`}
                 </button>
               </div>
             )
           })}
         </div>
+
+        {/* Real Visa/Mastercard (Paddle) & On-Chain USDT (TRC20) Instant Top-Up Checkout Drawer */}
+        {checkoutPkg && !isVisitorSandbox && (
+          <div className="rounded-3xl border-2 border-[var(--ring)] bg-[var(--card-solid)] p-5 text-xs shadow-lg">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ring)]">
+                  {lang === 'ru'
+                    ? 'МГНОВЕННАЯ ОПЛАТА ПАКЕТА'
+                    : lang === 'ar'
+                    ? 'الدفع الفوري وتفعيل الدقائق'
+                    : 'INSTANT PACKAGE ACTIVATION'}
+                </p>
+                <h4 className="font-serif-display mt-0.5 text-2xl font-bold">
+                  +<bdi dir="ltr">{checkoutPkg.minutes.toLocaleString()}</bdi> min —{' '}
+                  <bdi dir="ltr">${checkoutPkg.priceUsd}</bdi>
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutPkg(null)}
+                className="rounded-full border border-[var(--border)] p-1.5 opacity-75 hover:opacity-100"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {/* Option 1: Visa / Mastercard / Apple Pay via Paddle */}
+              <div className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--muted)]/50 p-4">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 font-extrabold">
+                    <CreditCard size={15} className="text-[var(--ring)]" />
+                    <span>Visa / Mastercard / Apple Pay</span>
+                  </p>
+                  <p className="mt-1 text-[11px] opacity-75">
+                    {lang === 'ru'
+                      ? 'Автоматическое зачисление минут сразу после оплаты картой через защищённый шлюз.'
+                      : lang === 'ar'
+                      ? 'تُضاف الدقائق تلقائياً فور إتمام الدفع بالبطاقة البنكية.'
+                      : 'Minutes unlock automatically via webhook immediately after card checkout.'}
+                  </p>
+                </div>
+                {liveCheckoutLinks[checkoutPkg.id] ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = liveCheckoutLinks[checkoutPkg.id]!
+                      const sep = url.includes('?') ? '&' : '?'
+                      window.open(
+                        `${url}${sep}custom_data[package_id]=${encodeURIComponent(checkoutPkg.id)}`,
+                        '_blank',
+                        'noopener,noreferrer'
+                      )
+                    }}
+                    className="btn-gold-luxury mt-4 w-full rounded-full py-2.5 text-xs font-extrabold"
+                  >
+                    {lang === 'ru'
+                      ? `Оплатить картой $${checkoutPkg.priceUsd}`
+                      : lang === 'ar'
+                      ? `ادفع بالبطاقة $${checkoutPkg.priceUsd}`
+                      : `Pay $${checkoutPkg.priceUsd} by Card`}
+                  </button>
+                ) : (
+                  <p className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[11px] opacity-75">
+                    {lang === 'ru'
+                      ? 'Оплата картой подключится после активации Paddle checkout URL.'
+                      : lang === 'ar'
+                      ? 'سيُفعّل الدفع بالبطاقة فور ربط رابط Paddle.'
+                      : 'Card checkout activates automatically once Paddle checkout URL is set.'}
+                  </p>
+                )}
+              </div>
+
+              {/* Option 2: Instant On-Chain USDT (TRC20) Auto-Unlock */}
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)]/50 p-4">
+                <p className="inline-flex items-center gap-1.5 font-extrabold">
+                  <Wallet size={15} className="text-[var(--ring)]" />
+                  <span>USDT (TRC20) · 1-Click Blockchain Unlock</span>
+                </p>
+                {platformUsdtWallet ? (
+                  <form onSubmit={verifyUsdtPackageTopup} className="mt-2 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 py-2">
+                      <code className="truncate font-mono text-[11px]" dir="ltr">
+                        {platformUsdtWallet}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(platformUsdtWallet)
+                          setCopiedWallet(true)
+                          setTimeout(() => setCopiedWallet(false), 1800)
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--ring)] px-2.5 py-1 text-[10px] font-bold text-[var(--ring)]"
+                      >
+                        {copiedWallet ? <Check size={11} /> : <Copy size={11} />}
+                        <span>{copiedWallet ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        required
+                        dir="ltr"
+                        value={usdtTxid}
+                        onChange={(e) => setUsdtTxid(e.target.value)}
+                        placeholder="Paste 64-char TRON TXID..."
+                        className="w-full py-2 font-mono text-[11px]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={verifyingUsdt}
+                        className="btn-gold-luxury shrink-0 rounded-full px-4 py-2 text-[11px] font-extrabold disabled:opacity-50"
+                      >
+                        {verifyingUsdt ? '•••' : 'Verify'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[11px] opacity-75">
+                    {lang === 'ru'
+                      ? 'Укажите PLATFORM_USDT_TRC20_WALLET в настройках окружения для авто-пополнения в USDT.'
+                      : lang === 'ar'
+                      ? 'أضف PLATFORM_USDT_TRC20_WALLET في إعدادات البيئة لتفعيل الشحن الفوري بـ USDT.'
+                      : 'Set PLATFORM_USDT_TRC20_WALLET in environment settings to accept instant USDT top-ups.'}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {checkoutFeedback && (
+              <p
+                className={`mt-3 rounded-xl px-3 py-2 font-bold ${
+                  checkoutFeedback.ok
+                    ? 'bg-emerald-500/15 text-emerald-700'
+                    : 'bg-rose-500/15 text-rose-600'
+                }`}
+              >
+                {checkoutFeedback.text}
+              </p>
+            )}
+          </div>
+        )}
+
         <p className="text-end text-xs font-bold text-emerald-700">
-          Apple Pay · Visa / MC · Ziina UAE · USDT
+          Apple Pay · Visa / MC · USDT (TRC20)
         </p>
       </div>
 

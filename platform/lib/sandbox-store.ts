@@ -45,18 +45,18 @@ export const VOICE_TOPUP_PACKAGES: TopupPackage[] = [
   { id: 'pack_1500', minutes: 1500, priceUsd: 129, badge: 'season', discountLabel: '-20%' },
 ]
 
-const STORAGE_KEY = 'ac_broker_sandbox_v1'
+const STORAGE_KEY = 'ac_broker_sandbox_v2'
 
 export function createDefaultSandboxState(): SandboxState {
   return {
     voiceTier: 'vip',
     hybridFallback: true,
-    autoTopup: true,
-    totalMinutes: 500,
-    usedMinutes: 416,
-    dailyAvgMinutes: 21,
-    chatTokensRemaining: 42000,
-    chatTokensUsed: 458000,
+    autoTopup: false,
+    totalMinutes: 0,
+    usedMinutes: 0,
+    dailyAvgMinutes: 0,
+    chatTokensRemaining: 0,
+    chatTokensUsed: 0,
     upsellsByNiche: {
       yacht: [
         {

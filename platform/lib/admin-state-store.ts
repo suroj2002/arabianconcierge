@@ -48,8 +48,22 @@ export interface SyncedAdminState {
   updated_at: string
 }
 
+function isSyntheticDemoBooking(b: SyncedBookingRow): boolean {
+  if (!b || !b.id) return true
+  if (b.id.includes('-demo-')) return true
+  if (b.customer_name === 'QA Test' || b.customer_name === 'Test Verification') return true
+  return false
+}
+
 export async function getAdminStateBlob(): Promise<SyncedAdminState | null> {
-  return readBlobJson<SyncedAdminState>(ADMIN_STATE_BLOB_PATH)
+  const raw = await readBlobJson<SyncedAdminState>(ADMIN_STATE_BLOB_PATH)
+  if (!raw) return null
+  return {
+    ...raw,
+    bookings: Array.isArray(raw.bookings)
+      ? raw.bookings.filter((b) => !isSyntheticDemoBooking(b))
+      : [],
+  }
 }
 
 /**

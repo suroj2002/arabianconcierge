@@ -68,8 +68,16 @@ export default function VoiceConciergeModal({
   const [vapiConnecting, setVapiConnecting] = useState(false)
   const [vapiSeconds, setVapiSeconds] = useState(0)
   const [voiceError, setVoiceError] = useState('')
-  const [vapiConfig, setVapiConfig] = useState<{ enabled: boolean; publicKey: string; assistantId: string }>({
+  const [vapiConfig, setVapiConfig] = useState<{
+    enabled: boolean
+    balanceExhausted: boolean
+    maxDurationSeconds: number
+    publicKey: string
+    assistantId: string
+  }>({
     enabled: false,
+    balanceExhausted: false,
+    maxDurationSeconds: 240,
     publicKey: '',
     assistantId: '',
   })
@@ -83,11 +91,25 @@ export default function VoiceConciergeModal({
 
   useEffect(() => {
     setVoiceTier(loadSandboxState().voiceTier)
-    fetch('/api/public/vapi-config')
+    fetch('/api/public/vapi-config', { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
-        if (d?.enabled && d?.publicKey && d?.assistantId) {
-          setVapiConfig({ enabled: true, publicKey: d.publicKey, assistantId: d.assistantId })
+        if (d?.balanceExhausted) {
+          setVapiConfig({
+            enabled: false,
+            balanceExhausted: true,
+            maxDurationSeconds: 0,
+            publicKey: '',
+            assistantId: '',
+          })
+        } else if (d?.enabled && d?.publicKey && d?.assistantId) {
+          setVapiConfig({
+            enabled: true,
+            balanceExhausted: false,
+            maxDurationSeconds: Number(d.maxDurationSeconds || 240),
+            publicKey: d.publicKey,
+            assistantId: d.assistantId,
+          })
         }
       })
       .catch(() => {})
@@ -462,17 +484,29 @@ export default function VoiceConciergeModal({
           priceContext: `${totalMajor.toLocaleString()} ${currency} (20% deposit: ${depositMajor.toLocaleString()} ${currency})`,
           allowedUpsells: enabledUpsells || 'none',
         },
+        maxDurationSeconds: vapiConfig.maxDurationSeconds || 240,
       }
       await vapi.start(vapiConfig.assistantId, assistantOverrides)
     } catch {
       setVapiConnecting(false)
       setVapiActive(false)
-      // Fallback gracefully to browser speech recognition
-      toggleMicrophoneFallback()
+      if (!vapiConfig.balanceExhausted) {
+        toggleMicrophoneFallback()
+      }
     }
   }
 
   function toggleMicrophone() {
+    if (vapiConfig.balanceExhausted) {
+      setVoiceError(
+        lang === 'ru'
+          ? 'Голосовой баланс AI сейчас равен 0 минут. Пожалуйста, используйте текстовый чат ниже или оформите бронь напрямую.'
+          : lang === 'ar'
+          ? 'رصيد الدقائق الصوتية للذكاء الاصطناعي حالياً 0. يرجى استخدام المحادثة النصية أدناه أو الحجز مباشرة.'
+          : 'Live Voice AI balance is currently at 0 minutes. Please type your question below or reserve your slot directly.'
+      )
+      return
+    }
     if (vapiConfig.enabled) {
       void toggleVapiLiveCall()
       return
@@ -550,8 +584,9 @@ export default function VoiceConciergeModal({
           depositCents,
         }),
       })
+      const cbJson = await res.json().catch(() => null)
       if (!res.ok) {
-        setCbError(t(lang, 'errInvalidPhone'))
+        setCbError(cbJson?.error || t(lang, 'errInvalidPhone'))
         return
       }
       setCbDone(true)

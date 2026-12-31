@@ -76,7 +76,7 @@ type OperatorSettings = {
   telegram_bot_username?: string
 }
 
-const SANDBOX_STORAGE_KEY = 'arabian_concierge_admin_sandbox_v1'
+const SANDBOX_STORAGE_KEY = 'arabian_concierge_admin_sandbox_v2'
 
 function formatAdminMoney(amountCents: number, currency: string): string {
   const divisor = getCurrencyDivisor(currency || 'AED')
@@ -109,41 +109,7 @@ function getInitialSandboxData(
     images: { hero: it.image },
   }))
 
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
-  const itemA = fleet[0]
-  const itemB = fleet[Math.min(2, fleet.length - 1)] || fleet[0]
-  const bookings: BookingRow[] = [
-    {
-      id: 'b81f2a10-demo-0001',
-      item_id: itemA.id,
-      customer_name: 'Omar Al Mansoori',
-      customer_phone: '+971504412290',
-      start_date: tomorrow,
-      start_time: '17:30',
-      total_cents: itemA.base_price_cents * 2,
-      deposit_cents: Math.round(itemA.base_price_cents * 2 * 0.2),
-      currency: itemA.currency,
-      payment_status: 'awaiting_verification',
-      extra_info: 'VIP Direct Reservation',
-      created_at: new Date().toISOString(),
-      items: { name: itemA.name },
-    },
-    {
-      id: 'c42d9e11-demo-0002',
-      item_id: itemB.id,
-      customer_name: 'Alexander Petrov',
-      customer_phone: '+971589012345',
-      start_date: tomorrow,
-      start_time: '14:00',
-      total_cents: itemB.base_price_cents * 2,
-      deposit_cents: Math.round(itemB.base_price_cents * 2 * 0.2),
-      currency: itemB.currency,
-      payment_status: 'deposit_paid',
-      extra_info: 'Confirmed 20% Deposit',
-      created_at: new Date().toISOString(),
-      items: { name: itemB.name },
-    },
-  ]
+  const bookings: BookingRow[] = []
 
   return {
     operator: {
@@ -257,7 +223,7 @@ export default function AdminDashboardPage() {
 
   function persistSandbox(nextOp: OperatorSettings, nextFleet: FleetRow[], nextBookings: BookingRow[]) {
     const storageKey = isPublicVisitorSandbox
-      ? `ac_visitor_sandbox_${nextOp.niche}_v1`
+      ? `ac_visitor_sandbox_${nextOp.niche}_v2`
       : SANDBOX_STORAGE_KEY
     try {
       localStorage.setItem(
@@ -290,7 +256,7 @@ export default function AdminDashboardPage() {
     if (urlSandbox) {
       setIsPublicVisitorSandbox(true)
       setSandboxMode(true)
-      const visitorKey = `ac_visitor_sandbox_${urlNiche}_v1`
+      const visitorKey = `ac_visitor_sandbox_${urlNiche}_v2`
       try {
         const saved = localStorage.getItem(visitorKey)
         if (saved) {
@@ -381,10 +347,9 @@ export default function AdminDashboardPage() {
             Array.isArray(serverState?.fleet) && serverState.fleet.length > 0
               ? serverState.fleet
               : parsed.fleet
-          const mergedBookings =
-            Array.isArray(serverState?.bookings) && serverState.bookings.length > 0
-              ? serverState.bookings
-              : parsed.bookings
+          const mergedBookings = Array.isArray(serverState?.bookings)
+            ? serverState.bookings
+            : parsed.bookings || []
           setOperator(mergedOp)
           setFleet(mergedFleet)
           setBookings(mergedBookings)

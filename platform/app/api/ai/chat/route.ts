@@ -11,6 +11,7 @@ import { aiChatSchema } from '@/lib/utils/validation'
 import { ratelimit } from '@/lib/ratelimit'
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { getFallbackCatalog } from '@/lib/catalog-fallback'
+import { recordServerChatTokens } from '@/lib/instance-config'
 import type { Lang, MarketId, NicheId } from '@/lib/types/database'
 
 interface NormalizedCatalogItem {
@@ -254,6 +255,8 @@ export async function POST(request: NextRequest) {
           })
         )
       : rawReply
+
+    await recordServerChatTokens(Math.max(30, Math.ceil((message.length + guardedReply.length) / 3.5)))
 
     if (supabase && resolvedOperatorId) {
       await logChat(supabase, {

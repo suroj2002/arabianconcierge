@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { ratelimit } from '@/lib/ratelimit'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
+import { getServerVoiceBalance, recordServerVoiceUsage } from '@/lib/instance-config'
 import {
   appendVoiceCall,
   classifyCallOutcomeFromText,
@@ -47,6 +48,23 @@ export async function POST(request: NextRequest) {
     const depositCents = Math.max(0, Number(body?.depositCents || Math.round(totalCents * 0.2)))
 
     if (mode === 'callback_request') {
+      const voiceBalance = await getServerVoiceBalance()
+      if (voiceBalance.exhausted) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'VOICE_BALANCE_ZERO',
+            error:
+              lang === 'ru'
+                ? 'Голосовая линия AI сейчас недоступна (баланс минут: 0). Пожалуйста, забронируйте онлайн или напишите в WhatsApp.'
+                : lang === 'ar'
+                ? 'الخط الصوتي للذكاء الاصطناعي متوقف حالياً (رصيد الدقائق: 0). يرجى الحجز مباشرة أو التواصل عبر واتساب.'
+                : 'Live Voice AI callback is currently paused (0 minutes remaining). Please reserve online or message on WhatsApp.',
+          },
+          { status: 402 }
+        )
+      }
+
       const customerName = String(body?.customerName || 'VIP Guest').trim().slice(0, 90)
       const rawPhone = String(body?.customerPhone || '').trim()
       const digits = rawPhone.replace(/\D/g, '')
@@ -145,6 +163,9 @@ export async function POST(request: NextRequest) {
       }
 
       await appendVoiceCall(record)
+      if (liveDialTriggered) {
+        await recordServerVoiceUsage(record.id, 15)
+      }
 
       // Notify operator via Telegram immediately if configured!
       const botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim()
@@ -214,6 +235,7 @@ export async function POST(request: NextRequest) {
     }
 
     await appendVoiceCall(record)
+    await recordServerVoiceUsage(record.id, durationSec)
 
     return NextResponse.json({
       success: true,

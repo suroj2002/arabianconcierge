@@ -6,6 +6,7 @@
 // ============================================================
 import { NextRequest, NextResponse } from 'next/server'
 import { isAdminAuthenticated } from '@/lib/admin-auth'
+import { getAdminStateBlob } from '@/lib/admin-state-store'
 import { isBlobConfigured, readBlobJson, writeBlobJson } from '@/lib/blob-kv'
 
 export const dynamic = 'force-dynamic'
@@ -23,7 +24,7 @@ export async function GET() {
   if (!authed) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
   }
-  const state = await readBlobJson<SyncedAdminState>(STATE_BLOB_PATH)
+  const state = await getAdminStateBlob()
   return NextResponse.json({
     success: true,
     data: state,

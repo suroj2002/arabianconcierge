@@ -36,6 +36,8 @@ ADMIN_PASS=""
 MODULES="booking,chat,voice,crypto"
 PLAN_MODE="optional"
 TARGET="vercel"
+INITIAL_MINUTES="0"
+PLATFORM_USDT=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -48,6 +50,8 @@ while [[ $# -gt 0 ]]; do
     --admin-password) ADMIN_PASS="$2"; shift 2 ;;
     --modules) MODULES="$2"; shift 2 ;;
     --plan) PLAN_MODE="$2"; shift 2 ;;
+    --initial-minutes) INITIAL_MINUTES="$2"; shift 2 ;;
+    --platform-usdt) PLATFORM_USDT="$2"; shift 2 ;;
     --target) TARGET="$2"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
   esac
@@ -101,6 +105,9 @@ NEXT_PUBLIC_APP_URL=${APP_URL}
 NEXT_PUBLIC_ENABLED_MODULES=${MODULES}
 SUBSCRIPTION_MODE=${PLAN_MODE}
 INSTANCE_STATUS=active
+PREPAID_VOICE_ENFORCE=true
+INITIAL_VOICE_MINUTES=${INITIAL_MINUTES}
+PLATFORM_USDT_TRC20_WALLET=${PLATFORM_USDT}
 ADMIN_PASSWORD=${ADMIN_PASS}
 ADMIN_AUTH_SECRET=${ADMIN_SECRET}
 TELEGRAM_VERIFY_SECRET=${TG_SECRET}
@@ -153,6 +160,11 @@ add_env "NEXT_PUBLIC_APP_URL" "$APP_URL"
 add_env "NEXT_PUBLIC_ENABLED_MODULES" "$MODULES"
 add_env "SUBSCRIPTION_MODE" "$PLAN_MODE"
 add_env "INSTANCE_STATUS" "active"
+add_env "PREPAID_VOICE_ENFORCE" "true"
+add_env "INITIAL_VOICE_MINUTES" "$INITIAL_MINUTES"
+if [[ -n "$PLATFORM_USDT" ]]; then
+  add_env "PLATFORM_USDT_TRC20_WALLET" "$PLATFORM_USDT"
+fi
 add_env "ADMIN_PASSWORD" "$ADMIN_PASS"
 add_env "ADMIN_AUTH_SECRET" "$ADMIN_SECRET"
 add_env "TELEGRAM_VERIFY_SECRET" "$TG_SECRET"
