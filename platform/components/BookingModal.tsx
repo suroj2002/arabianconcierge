@@ -6,6 +6,7 @@ import type { CatalogItemView, MarketConfig, NicheConfig } from '@/lib/catalog-f
 import { getCurrencyDivisor } from '@/lib/utils/price'
 import { t, type Lang } from '@/lib/i18n-ui'
 import { loadSandboxState, type UpsellItem } from '@/lib/sandbox-store'
+import { trackTrialStep } from '@/lib/trial-client'
 
 export interface ChatHistoryEntry {
   role: 'assistant' | 'user'
@@ -242,6 +243,7 @@ export default function BookingModal({
       return
     }
     setLoading(true)
+    trackTrialStep('booking_payment', { detail: `${item.name} · ${paymentMethod}`, lang })
 
     try {
       const res = await fetch('/api/public/booking', {

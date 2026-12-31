@@ -6,6 +6,7 @@ import type { MarketId, NicheId } from '@/lib/types/database'
 import type { ChatHistoryEntry } from './BookingModal'
 import { t, type Lang } from '@/lib/i18n-ui'
 import { loadSandboxState } from '@/lib/sandbox-store'
+import { trackTrialStep } from '@/lib/trial-client'
 
 interface AiConciergeWidgetProps {
   lang: Lang
@@ -67,6 +68,7 @@ export default function AiConciergeWidget({
       text: m.text.slice(0, 600),
     }))
     setInput('')
+    trackTrialStep('ai_chat_sent', { detail: clean.slice(0, 60), lang })
     onMessagesChange((prev) => [...prev, { role: 'user', text: clean }])
     setLoading(true)
 
@@ -211,6 +213,7 @@ export default function AiConciergeWidget({
           type="button"
           onClick={(e) => {
             e.stopPropagation()
+            trackTrialStep('ai_chat_open', { detail: niche, lang })
             setOpen(true)
           }}
           className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--ring)] bg-[var(--card)] px-3 py-3 text-xs font-bold shadow-xl transition hover:scale-[1.02] md:px-4 md:py-2.5"

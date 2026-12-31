@@ -13,6 +13,7 @@ import { headers } from 'next/headers'
 import { ratelimit } from '@/lib/ratelimit'
 import { getRuntimeSettings } from '@/lib/runtime-settings'
 import { getServerVoiceBalance, recordServerVoiceUsage } from '@/lib/instance-config'
+import { finishTrialVoiceCall, getTrialVoiceStatus } from '@/lib/trial-links-store'
 import {
   appendVoiceCall,
   classifyCallOutcomeFromText,
@@ -44,12 +45,16 @@ export async function POST(request: NextRequest) {
       | 'SAR'
       | 'QAR'
       | 'OMR'
+    const trialId = body?.trialId ? String(body.trialId).trim() : ''
+    const tsig = body?.tsig ? String(body.tsig).trim() : ''
+    const trialStatus = trialId && tsig ? await getTrialVoiceStatus(trialId, tsig) : null
+    const hasValidTrial = Boolean(trialStatus?.valid && !trialStatus.revoked && trialStatus.remainingSec > 0)
     const totalCents = Math.max(0, Number(body?.totalCents || 0))
     const depositCents = Math.max(0, Number(body?.depositCents || Math.round(totalCents * 0.2)))
 
     if (mode === 'callback_request') {
       const voiceBalance = await getServerVoiceBalance()
-      if (voiceBalance.exhausted) {
+      if (voiceBalance.exhausted && !hasValidTrial) {
         return NextResponse.json(
           {
             success: false,
@@ -164,7 +169,11 @@ export async function POST(request: NextRequest) {
 
       await appendVoiceCall(record)
       if (liveDialTriggered) {
-        await recordServerVoiceUsage(record.id, 15)
+        if (hasValidTrial) {
+          await finishTrialVoiceCall({ trialId, sig: tsig, callId: record.id, durationSec: 15 })
+        } else {
+          await recordServerVoiceUsage(record.id, 15)
+        }
       }
 
       // Notify operator via Telegram immediately if configured!
@@ -235,7 +244,11 @@ export async function POST(request: NextRequest) {
     }
 
     await appendVoiceCall(record)
-    await recordServerVoiceUsage(record.id, durationSec)
+    if (hasValidTrial) {
+      await finishTrialVoiceCall({ trialId, sig: tsig, callId: record.id, durationSec })
+    } else {
+      await recordServerVoiceUsage(record.id, durationSec)
+    }
 
     return NextResponse.json({
       success: true,

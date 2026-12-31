@@ -7,6 +7,7 @@ import type { CatalogItemView } from '@/lib/catalog-fallback'
 import type { ChatHistoryEntry } from './BookingModal'
 import { t, type Lang } from '@/lib/i18n-ui'
 import { loadSandboxState, saveSandboxState, type VoiceTierId } from '@/lib/sandbox-store'
+import { getActiveTrialContext, trackTrialStep } from '@/lib/trial-client'
 
 function formatSpokenModelName(raw: string, lang: Lang): string {
   let out = raw
@@ -71,6 +72,9 @@ export default function VoiceConciergeModal({
   const [vapiConfig, setVapiConfig] = useState<{
     enabled: boolean
     balanceExhausted: boolean
+    parallelLocked?: boolean
+    isTrial?: boolean
+    remainingSeconds?: number
     maxDurationSeconds: number
     publicKey: string
     assistantId: string
@@ -84,6 +88,7 @@ export default function VoiceConciergeModal({
   const vapiRef = useRef<any>(null)
   const vapiTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const vapiConnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const trialCallIdRef = useRef<string | null>(null)
   const [textInput, setTextInput] = useState('')
   const [sessionId] = useState(() => `wv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`)
   const startedAtRef = useRef<number>(Date.now())
@@ -91,13 +96,30 @@ export default function VoiceConciergeModal({
 
   useEffect(() => {
     setVoiceTier(loadSandboxState().voiceTier)
-    fetch('/api/public/vapi-config', { cache: 'no-store' })
+    const trialCtx = getActiveTrialContext()
+    const cfgUrl = trialCtx
+      ? `/api/public/vapi-config?trial=${encodeURIComponent(trialCtx.trialId)}&tsig=${encodeURIComponent(trialCtx.tsig)}`
+      : '/api/public/vapi-config'
+    fetch(cfgUrl, { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
-        if (d?.balanceExhausted) {
+        if (d?.parallelLocked) {
+          setVapiConfig({
+            enabled: false,
+            balanceExhausted: false,
+            parallelLocked: true,
+            isTrial: Boolean(d?.isTrial),
+            remainingSeconds: Number(d?.remainingSeconds || 0),
+            maxDurationSeconds: 0,
+            publicKey: '',
+            assistantId: '',
+          })
+        } else if (d?.balanceExhausted) {
           setVapiConfig({
             enabled: false,
             balanceExhausted: true,
+            isTrial: Boolean(d?.isTrial),
+            remainingSeconds: 0,
             maxDurationSeconds: 0,
             publicKey: '',
             assistantId: '',
@@ -106,6 +128,8 @@ export default function VoiceConciergeModal({
           setVapiConfig({
             enabled: true,
             balanceExhausted: false,
+            isTrial: Boolean(d?.isTrial),
+            remainingSeconds: Number(d?.remainingSeconds || 0),
             maxDurationSeconds: Number(d.maxDurationSeconds || 240),
             publicKey: d.publicKey,
             assistantId: d.assistantId,
@@ -342,6 +366,34 @@ export default function VoiceConciergeModal({
           const sb = loadSandboxState()
           saveSandboxState({ ...sb, usedMinutes: sb.usedMinutes + usedMinAdd })
         }
+        const trialCtx = getActiveTrialContext()
+        if (trialCtx && trialCallIdRef.current) {
+          const finishedCallId = trialCallIdRef.current
+          trialCallIdRef.current = null
+          fetch('/api/public/trial/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'voice_finish',
+              trialId: trialCtx.trialId,
+              tsig: trialCtx.tsig,
+              callId: finishedCallId,
+              durationSec: elapsedSec,
+            }),
+          })
+            .then((r) => r.json())
+            .then((j) => {
+              const left = Number(j?.data?.remainingSec ?? 0)
+              setVapiConfig((prev) => ({
+                ...prev,
+                remainingSeconds: left,
+                maxDurationSeconds: Math.min(240, left),
+                balanceExhausted: left <= 0,
+                enabled: left > 0 ? prev.enabled : false,
+              }))
+            })
+            .catch(() => {})
+        }
         setVapiActive(false)
         setVapiConnecting(false)
         setListening(false)
@@ -483,7 +535,34 @@ export default function VoiceConciergeModal({
           deposit_cents: depositCents,
           priceContext: `${totalMajor.toLocaleString()} ${currency} (20% deposit: ${depositMajor.toLocaleString()} ${currency})`,
           allowedUpsells: enabledUpsells || 'none',
+          trialId: getActiveTrialContext()?.trialId || '',
+          tsig: getActiveTrialContext()?.tsig || '',
         },
+      }
+      const activeTrial = getActiveTrialContext()
+      if (activeTrial) {
+        const cid = `tv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+        trialCallIdRef.current = cid
+        const lockRes = await fetch('/api/public/trial/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'voice_lock',
+            trialId: activeTrial.trialId,
+            tsig: activeTrial.tsig,
+            callId: cid,
+          }),
+        })
+        if (!lockRes.ok) {
+          trialCallIdRef.current = null
+          setVapiConnecting(false)
+          setVoiceError(
+            lockRes.status === 409
+              ? 'Trial call is currently active in another tab or expired (0:00).'
+              : 'Trial voice limit reached (0:00).'
+          )
+          return
+        }
       }
       await vapi.start(vapiConfig.assistantId, assistantOverrides)
     } catch {
@@ -496,6 +575,10 @@ export default function VoiceConciergeModal({
   }
 
   function toggleMicrophone() {
+    if (vapiConfig.parallelLocked) {
+      setVoiceError('Trial voice call is already active in another window.')
+      return
+    }
     if (vapiConfig.balanceExhausted) {
       setVoiceError(
         lang === 'ru'
@@ -574,6 +657,8 @@ export default function VoiceConciergeModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'callback_request',
+          trialId: getActiveTrialContext()?.trialId || undefined,
+          tsig: getActiveTrialContext()?.tsig || undefined,
           customerName: cbName.trim() || 'VIP Guest',
           customerPhone: cbPhone.trim(),
           lang,

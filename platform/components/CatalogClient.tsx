@@ -13,6 +13,7 @@ import BookingModal, { type ChatHistoryEntry } from './BookingModal'
 import AiConciergeWidget from './AiConciergeWidget'
 import VoiceConciergeModal from './VoiceConciergeModal'
 import SetupGeneratorModal from './SetupGeneratorModal'
+import { getActiveTrialContext, trackTrialStep } from '@/lib/trial-client'
 
 interface CatalogClientProps {
   lang: Lang
@@ -97,6 +98,21 @@ export default function CatalogClient({
     setAiMessages([{ role: 'assistant', text: t(lang, 'aiGreeting') }])
   }, [lang, niche.id, market.id])
 
+  // Track broker trial link open, heartbeat dwell time, and page leave (no-op for regular clients)
+  useEffect(() => {
+    if (!getActiveTrialContext()) return
+    trackTrialStep('opened', { detail: `${niche.id}/${market.id}`, lang })
+    const timer = setInterval(() => {
+      trackTrialStep('heartbeat', { dwellAddSec: 15, lang })
+    }, 15000)
+    const onUnload = () => trackTrialStep('leave', { dwellAddSec: 5, lang, useBeacon: true })
+    window.addEventListener('beforeunload', onUnload)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('beforeunload', onUnload)
+    }
+  }, [niche.id, market.id, lang])
+
   const waDigits = operatorWhatsApp.replace(/\D/g, '') || market.defaultWhatsApp
   const waHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(
     `${t(lang, 'waHelloPrefix')} ${brandName}! ${t(lang, 'waHelloSuffix')} ${market.city[lang]}.`
@@ -134,6 +150,16 @@ export default function CatalogClient({
       ...prev,
       [`${itemId}:${variantId}`]: { state, refCode },
     }))
+  }
+
+  function openBookingModal(item: CatalogItemView, variantId?: string) {
+    trackTrialStep('booking_open', { detail: item.name, lang })
+    setSelectedBooking({ item, variantId })
+  }
+
+  function openVoiceModal() {
+    trackTrialStep('voice_open', { detail: flagship?.name || niche.id, lang })
+    setShowVoiceModal(true)
   }
 
   const brandInitial = (brandName || 'A').trim().charAt(0).toUpperCase()
@@ -509,9 +535,10 @@ export default function CatalogClient({
                             key={v.id}
                             type="button"
                             disabled={!open}
-                            onClick={() =>
+                            onClick={() => {
+                              trackTrialStep('catalog_variant', { detail: `${item.name} · ${v.label[lang]}`, lang })
                               setCardVariantChoice((prev) => ({ ...prev, [item.id]: v.id }))
-                            }
+                            }}
                             title={
                               open
                                 ? `${v.label[lang]} — ${t(lang, 'availableShort')}`
@@ -558,7 +585,7 @@ export default function CatalogClient({
                     <button
                       type="button"
                       onClick={() =>
-                        setSelectedBooking({ item, variantId: activeVariantId })
+                        openBookingModal(item, activeVariantId)
                       }
                       className="btn-gold-luxury mt-3.5 w-full rounded-full py-3 text-xs font-extrabold uppercase tracking-wider"
                     >
@@ -612,7 +639,7 @@ export default function CatalogClient({
         {enabledModules.voice ? (
           <button
             type="button"
-            onClick={() => setShowVoiceModal(true)}
+            onClick={openVoiceModal}
             className="inline-flex items-center justify-center gap-1 truncate rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-2.5 text-center text-[11px] font-bold text-[var(--ring)]"
           >
             <Mic size={13} />
@@ -632,7 +659,7 @@ export default function CatalogClient({
         <button
           type="button"
           onClick={() =>
-            flagship && setSelectedBooking({ item: flagship, variantId: flagshipChosenVariant })
+            flagship && openBookingModal(flagship, flagshipChosenVariant)
           }
           className="btn-gold-luxury truncate rounded-full px-2.5 py-2.5 text-center text-[11px] font-extrabold uppercase"
         >

@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAdminAuthenticated } from '@/lib/admin-auth'
 import { recordServerVoiceUsage } from '@/lib/instance-config'
+import { finishTrialVoiceCall, verifyTrialSignature } from '@/lib/trial-links-store'
 import {
   appendVoiceCall,
   classifyCallOutcomeFromText,
@@ -134,7 +135,18 @@ export async function POST(request: NextRequest) {
         created_at: new Date().toISOString(),
       }
       const calls = await appendVoiceCall(vapiRecord)
-      await recordServerVoiceUsage(vapiRecord.id, vapiRecord.duration_sec)
+      const vTrialId = String(vars.trialId || '').trim()
+      const vTsig = String(vars.tsig || '').trim()
+      if (vTrialId && vTsig && verifyTrialSignature(vTrialId, vTsig)) {
+        await finishTrialVoiceCall({
+          trialId: vTrialId,
+          sig: vTsig,
+          callId: vapiRecord.id,
+          durationSec: vapiRecord.duration_sec,
+        })
+      } else {
+        await recordServerVoiceUsage(vapiRecord.id, vapiRecord.duration_sec)
+      }
       return NextResponse.json({
         success: true,
         data: { calls, analytics: computeCallAnalytics(calls) },

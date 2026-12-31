@@ -30,9 +30,11 @@ import {
 } from '@/lib/voice-calls-store'
 import AdminCallCenterView from '@/components/AdminCallCenterView'
 import AdminAiBillingView from '@/components/AdminAiBillingView'
+import AdminTrialsView from '@/components/AdminTrialsView'
+import { trackTrialStep } from '@/lib/trial-client'
 import type { Lang, MarketId, NicheId, OperatorPaymentMode } from '@/lib/types/database'
 
-type AdminTab = 'analytics' | 'ai_billing' | 'calls' | 'bookings' | 'fleet' | 'settings' | 'security'
+type AdminTab = 'analytics' | 'ai_billing' | 'calls' | 'bookings' | 'fleet' | 'trials' | 'settings' | 'security'
 
 type BookingRow = {
   id: string
@@ -256,6 +258,7 @@ export default function AdminDashboardPage() {
     if (urlSandbox) {
       setIsPublicVisitorSandbox(true)
       setSandboxMode(true)
+      trackTrialStep('sandbox_admin', { detail: urlNiche, lang })
       const visitorKey = `ac_visitor_sandbox_${urlNiche}_v2`
       try {
         const saved = localStorage.getItem(visitorKey)
@@ -977,6 +980,9 @@ export default function AdminDashboardPage() {
             ['calls', `🎙️ ${ta(lang, 'tabCalls')} (${voiceCalls.length})`],
             ['bookings', `${ta(lang, 'tabBookings')} (${bookings.length})`],
             ['fleet', `${ta(lang, 'tabFleet')} (${fleet.length})`],
+            ...(!isPublicVisitorSandbox
+              ? ([['trials', lang === 'ru' ? '🔗 Пробные ссылки (3м)' : lang === 'ar' ? '🔗 روابط التجربة (3د)' : '🔗 Trial Links (3m)']] as Array<[AdminTab, string]>)
+              : []),
             ['settings', ta(lang, 'tabSettings')],
             ...(!isPublicVisitorSandbox
               ? ([['security', `🔐 ${ta(lang, 'tabSecurity')}`]] as Array<[AdminTab, string]>)
@@ -1027,6 +1033,11 @@ export default function AdminDashboardPage() {
           calls={voiceCalls}
           analytics={callAnalytics}
         />
+      )}
+
+      {/* TAB: SIGNED 3-MIN BROKER TRIAL LINKS & ACTIVITY TRACKER (MASTER ADMIN ONLY) */}
+      {tab === 'trials' && !isPublicVisitorSandbox && (
+        <AdminTrialsView lang={lang} onNotify={(msg) => setNotice(msg)} />
       )}
 
       {/* TAB 1: BOOKINGS & 1-CLICK SMS VERIFY */}
